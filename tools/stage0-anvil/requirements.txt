@@ -1,0 +1,6 @@
+Pillow
+numpy
+scipy
+# Optional background removal (not required by the static exporter):
+# rembg
+# onnxruntime

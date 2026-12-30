@@ -1,0 +1,9 @@
+{
+  "name": "stage0-anvil",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Stage 0 Anvil Runtime: deterministic slicer gate, fail-closed ledger validation and canon wiki compilation. Zero npm dependencies (node: builtins + node:test + Python Pillow).",
+  "engines": { "node": ">=22.5.0" },
+  "scripts": { "export:showcase": "node export-showcase.mjs" }
+}

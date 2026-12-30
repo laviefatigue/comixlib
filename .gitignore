@@ -1,0 +1,16 @@
+dist/
+*.db
+*.db-shm
+*.db-wal
+library/
+library.db*
+inbox/
+artifacts/
+.worktrees/
+.wrangler/
+__pycache__/
+*.pyc
+.env
+.env.*
+comix_settings.json
+**/.anvil_cache/
