@@ -474,7 +474,7 @@
           </div>
 
           <!-- Session Split Result Card (Showcase mode when viewing parsed child panels) -->
-          <div class="sandbox-split-result" id="sandboxSplitResult" hidden>
+          <div class="sandbox-split-result showcase-only" id="sandboxSplitResult" hidden>
             <div class="sandbox-split-result-head">
               <strong id="sandboxSplitResultTitle">✓ Parsed into 0 panels · session preview</strong>
             </div>
@@ -3397,8 +3397,10 @@
     setInlineFeedback('lbMarkFeedback', '');
     setInlineFeedback('lbActionFeedback', '');
     hideLbBgBanner();
+    cancelSandboxPointerState();
     if (changedPanel) {
-      if (showcase) restoreSandboxPanel(key); highlightBBox=null;if($('sandboxOverlay'))$('sandboxOverlay').style.display='none';
+      sandboxSplitRunId++;
+      if (showcase) restoreSandboxPanel(key);
       setSplitArmed(false);
       setIsolateArmed(false);
       if (!showcase) clearStagedCuts();
@@ -3430,6 +3432,8 @@
   }
 
   function closeLightbox() {
+    sandboxSplitRunId++;
+    cancelSandboxPointerState();
     state.lightboxKey = null;
     state.sceneEditMode = false;
     setSplitArmed(false);
@@ -4098,7 +4102,23 @@
   const sandboxSplits = new Map();
   const sandboxKey = key => (state.activeSeries || state.catalog?.series || 'showcase') + ':' + key;
   const cloneDraft = draft => structuredClone({ lines: draft.lines || [], boxes: draft.boxes || [] });
-  let sandboxMode = 'slice', sandboxTool = '', sandboxDrag = null, sandboxPreviewFrame = 0, highlightBBox = null;
+  let sandboxMode = 'slice', sandboxTool = '', sandboxDrag = null, sandboxPreviewFrame = 0, highlightBBox = null, sandboxSplitRunId = 0;
+
+  function cancelSandboxPointerState() {
+    if (sandboxDrag) {
+      const stage = $('lbImgStage');
+      if (stage && sandboxDrag.pointerId != null && stage.hasPointerCapture?.(sandboxDrag.pointerId)) {
+        try { stage.releasePointerCapture(sandboxDrag.pointerId); } catch {}
+      }
+      sandboxDrag = null;
+    }
+    highlightBBox = null;
+    const overlay = $('sandboxOverlay');
+    if (overlay) {
+      overlay.style.display = 'none';
+      overlay.className = 'sandbox-overlay';
+    }
+  }
 
   function detectBrowserCutLines(pixels, w, h, naturalH) {
     if (!pixels || w < 2 || h < 8 || !naturalH) return [];
@@ -4256,6 +4276,7 @@
 
   function setSandboxMode(mode) {
     if (!showcase) return;
+    cancelSandboxPointerState();
     sandboxMode = mode === 'box' ? 'box' : 'slice';
     const isSlice = sandboxMode === 'slice';
     $('lbBackdrop')?.classList.toggle('sandbox-mode-box', !isSlice);
@@ -4268,7 +4289,6 @@
     if (isSlice && sandboxTool === 'box') {
       sandboxTool = '';
       $('lbImgStage')?.classList.remove('isolate-armed');
-      if ($('sandboxOverlay')) $('sandboxOverlay').style.display = 'none';
       if ($('lbArmIsolate')) { $('lbArmIsolate').textContent = '✦ Draw Box'; $('lbArmIsolate').classList.remove('active-pill'); }
     } else if (!isSlice && (sandboxTool === 'cut' || state.splitArmed)) {
       sandboxTool = '';
@@ -4400,6 +4420,33 @@
       state.catalog[listName] = next;
     }
   }
+  function replaceKeysInNavFrames(oldKeys, newKeys) {
+    const oldList = Array.isArray(oldKeys) ? oldKeys.filter(Boolean) : [];
+    const newList = Array.isArray(newKeys) ? newKeys.filter(Boolean) : [];
+    if (!oldList.length) return;
+    const oldSet = new Set(oldList);
+    const frames = (typeof navStack !== 'undefined' && Array.isArray(navStack))
+      ? navStack
+      : (typeof frame === 'function' && frame() ? [frame()] : []);
+    for (const f of frames) {
+      if (!f || !Array.isArray(f.orderedKeys) || !f.orderedKeys.some((k) => oldSet.has(k))) continue;
+      const next = [];
+      let inserted = false;
+      for (const k of f.orderedKeys) {
+        if (oldSet.has(k)) {
+          if (!inserted) {
+            next.push(...newList);
+            inserted = true;
+          }
+        } else {
+          next.push(k);
+        }
+      }
+      f.orderedKeys = next;
+      if (f.panelKey && oldSet.has(f.panelKey) && newList.length) f.panelKey = newList[0];
+      if (f.focusCardKey && oldSet.has(f.focusCardKey) && newList.length) f.focusCardKey = newList[0];
+    }
+  }
   function downloadSliceAsPng(imageUrl, filename) {
     const tmp = new Image();
     tmp.crossOrigin = 'anonymous';
@@ -4421,9 +4468,9 @@
     tmp.src = imageUrl;
   }
   async function runSandboxSplit() {
-    if (!showcase) return;
-    const item = findItemByKey(state.lightboxKey);
-    if (!item || state.stagedCuts.key !== item.key || !state.stagedCuts.lines.length) return;
+    const item = showcase ? findItemByKey(state.lightboxKey) : null;
+    if (!showcase || !item || item.sandbox_split) return;
+    if (state.stagedCuts.key !== item.key || !state.stagedCuts.lines.length) return;
     const img = $('lbImg');
     const W = img.naturalWidth || Number(item.width_px || 0);
     const H = img.naturalHeight || Number(item.height_px || 0);
@@ -4432,11 +4479,28 @@
     if (!sortedYs.length) return;
     const ys = [0, ...sortedYs, H];
     const segCount = ys.length - 1;
+    const runId = ++sandboxSplitRunId;
+    const sourceKey = item.key;
+    cancelSandboxPointerState();
     const applyBtn = $('lbApplySplitBtn');
-    const prevBtnText = applyBtn ? applyBtn.textContent : '';
-    if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = 'Slicing…'; }
+    if (applyBtn) {
+      if (!applyBtn.dataset.origLabel) applyBtn.dataset.origLabel = applyBtn.textContent || '✂ Apply Split';
+      applyBtn.dataset.splitRunId = String(runId);
+      applyBtn.disabled = true;
+      applyBtn.textContent = 'Slicing…';
+    }
     const blobUrls = [];
     try {
+      // Slice every segment synchronously before awaiting toBlob(), so changing
+      // lbImg mid-encode can never corrupt pixels or race with navigation.
+      const slices = [];
+      for (let i = 0; i < segCount; i++) {
+        const y0 = ys[i], y1 = ys[i + 1], segH = y1 - y0;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = segH;
+        c.getContext('2d').drawImage(img, 0, y0, W, segH, 0, 0, W, segH);
+        slices.push({ i, y0, y1, segH, canvas: c });
+      }
       const canvasToBlob = (canvas) => new Promise((resolve) => {
         canvas.toBlob((blob) => {
           if (blob) return resolve(blob);
@@ -4444,67 +4508,88 @@
         }, 'image/webp', 0.92);
       });
       const children = [];
-      for (let i = 0; i < segCount; i++) {
-        const y0 = ys[i], y1 = ys[i + 1], segH = y1 - y0;
-        const c = document.createElement('canvas');
-        c.width = W; c.height = segH;
-        c.getContext('2d').drawImage(img, 0, y0, W, segH, 0, 0, W, segH);
-        const blob = await canvasToBlob(c);
+      for (const s of slices) {
+        const blob = await canvasToBlob(s.canvas);
+        if (runId !== sandboxSplitRunId || state.lightboxKey !== sourceKey || !findItemByKey(sourceKey)) {
+          for (const u of blobUrls) { try { URL.revokeObjectURL(u); } catch {} }
+          return;
+        }
         if (!blob) throw new Error('Unable to encode slice image');
         const blobUrl = URL.createObjectURL(blob);
         blobUrls.push(blobUrl);
-        const suffix = String.fromCharCode(97 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26)) : '');
+        const suffix = String.fromCharCode(97 + (s.i % 26)) + (s.i >= 26 ? String(Math.floor(s.i / 26)) : '');
         const clonedScene = item.scene ? {
           ...item.scene,
-          summary: `[Split ${i + 1}/${segCount} from ${item.id}] ${item.scene.summary || ''}`.trim(),
+          summary: `[Split ${s.i + 1}/${segCount} from ${item.id}] ${item.scene.summary || ''}`.trim(),
           objective_action: item.scene.objective_action
-            ? `[Split ${i + 1}/${segCount} from ${item.id}] ${item.scene.objective_action}`
+            ? `[Split ${s.i + 1}/${segCount} from ${item.id}] ${item.scene.objective_action}`
             : item.scene.objective_action,
         } : item.scene;
         children.push({
           ...item,
-          key: item.key + '#s' + (i + 1),
+          key: item.key + '#s' + (s.i + 1),
           id: item.id + suffix,
           width_px: W,
-          height_px: segH,
+          height_px: s.segH,
           image_url: blobUrl,
           orig_image_url: blobUrl,
           thumb_url: blobUrl,
           split_parent_key: item.key,
           sandbox_split: true,
-          sandbox_slice_range: { y_start: y0, y_end: y1, index: i + 1, total: segCount },
+          sandbox_slice_range: { y_start: s.y0, y_end: s.y1, index: s.i + 1, total: segCount },
           parent_scene_ref: item.scene || item.parent_scene_ref || null,
           scene: clonedScene,
         });
       }
+      if (runId !== sandboxSplitRunId || state.lightboxKey !== sourceKey || !findItemByKey(sourceKey)) {
+        for (const u of blobUrls) { try { URL.revokeObjectURL(u); } catch {} }
+        return;
+      }
       sandboxSplits.set(item.key, { parent: item, children, blobUrls });
       replaceInCatalog((p) => p.key === item.key, children);
+      replaceKeysInNavFrames([item.key], children.map(c => c.key));
       sandboxTool = '';
       setSplitArmed(false);
       clearStagedCuts();
       if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = '';
-      if ($('sandboxOverlay')) $('sandboxOverlay').style.display = 'none';
+      cancelSandboxPointerState();
       renderAll();
       if (typeof frame === 'function' && frame()?.route === 'inspector') frame().panelKey = children[0].key;
+      if (typeof syncNavHeader === 'function') syncNavHeader();
       openLightbox(children[0].key);
       setLbTab('edit');
       setSandboxMode('slice');
     } catch (err) {
       for (const u of blobUrls) { try { URL.revokeObjectURL(u); } catch {} }
-      if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = 'Could not slice image locally: ' + (err?.message || 'canvas error');
+      if (runId === sandboxSplitRunId && $('sandboxScanNotice')) {
+        $('sandboxScanNotice').textContent = 'Could not slice image locally: ' + (err?.message || 'canvas error');
+      }
     } finally {
-      if (applyBtn) { applyBtn.disabled = false; if (prevBtnText) applyBtn.textContent = prevBtnText; }
+      if (applyBtn && applyBtn.dataset.splitRunId === String(runId)) {
+        delete applyBtn.dataset.splitRunId;
+        applyBtn.disabled = false;
+        if (applyBtn.dataset.origLabel) applyBtn.textContent = applyBtn.dataset.origLabel;
+      }
     }
   }
   function rejoinSandboxSplit(parentKey) {
     if (!showcase) return false;
+    sandboxSplitRunId++;
     const entry = sandboxSplits.get(parentKey);
     if (!entry) return false;
+    cancelSandboxPointerState();
+    const childKeys = (entry.children || []).map(c => c.key);
     replaceInCatalog((p) => p.split_parent_key === parentKey || p.key === parentKey, [entry.parent]);
+    replaceKeysInNavFrames(childKeys, [entry.parent.key]);
+    for (const childKey of childKeys) {
+      sandboxDrafts.delete(sandboxKey(childKey));
+      sandboxDrafts.delete(childKey);
+    }
     for (const u of entry.blobUrls || []) { try { URL.revokeObjectURL(u); } catch {} }
     sandboxSplits.delete(parentKey);
     renderAll();
     if (typeof frame === 'function' && frame()?.route === 'inspector') frame().panelKey = entry.parent.key;
+    if (typeof syncNavHeader === 'function') syncNavHeader();
     openLightbox(entry.parent.key);
     setLbTab('edit');
     setSandboxMode('slice');
@@ -4593,13 +4678,14 @@
     $('lbImg').addEventListener('load',()=>{renderStagedCuts();renderSandboxPreview();renderSandboxTray();if(highlightBBox)showSourceHighlight(highlightBBox);});
     $('sandboxUndo').onclick=()=>sandboxUndoRedo('undo');$('sandboxRedo').onclick=()=>sandboxUndoRedo('redo');
     $('sandboxReset').onclick=()=>{
+      sandboxSplitRunId++;
+      cancelSandboxPointerState();
       const cur = findItemByKey(state.lightboxKey);
       if (cur?.sandbox_split && sandboxSplits.has(cur.split_parent_key)) {
         rejoinSandboxSplit(cur.split_parent_key);
       }
       snapshotSandbox();currentDraft().boxes=[];state.stagedCuts.lines=[];saveSandbox();renderStagedCuts();renderSandboxTray();renderSandboxPreview();
       if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = '';
-      overlay.style.display='none';
     };
     $('sandboxAddCut').onclick=()=>{if(!$('lbImg').naturalHeight)return;snapshotSandbox();addStagedCutLine(Number($('sandboxCutY').value),{source:'manual'});saveSandbox();renderSandboxPreview();};
     $('sandboxAddBox').onclick=()=>addSandboxBox({x:Number($('sandboxX').value),y:Number($('sandboxY').value),w:Number($('sandboxW').value),h:Number($('sandboxH').value)});
@@ -4641,6 +4727,7 @@
     stage.addEventListener('pointerdown',ev=>{if(sandboxTool!=='box'||ev.target.closest('button,.staged-cut-line'))return;const point=imagePoint(ev);if(!point)return;ev.preventDefault();sandboxDrag={start:point,pointerId:ev.pointerId};stage.setPointerCapture(ev.pointerId);});
     stage.addEventListener('pointermove',ev=>{if(!sandboxDrag)return;const img=$('lbImg'),r=img.getBoundingClientRect();const point={x:Math.round(Math.max(0,Math.min(img.naturalWidth,(ev.clientX-r.left)*img.naturalWidth/r.width))),y:Math.round(Math.max(0,Math.min(img.naturalHeight,(ev.clientY-r.top)*img.naturalHeight/r.height)))};const s=sandboxDrag.start;showSourceHighlight({x:Math.min(s.x,point.x),y:Math.min(s.y,point.y),w:Math.abs(s.x-point.x),h:Math.abs(s.y-point.y)});});
     stage.addEventListener('pointerup',ev=>{if(!sandboxDrag)return;if(stage.hasPointerCapture(ev.pointerId))stage.releasePointerCapture(ev.pointerId);const img=$('lbImg'),r=img.getBoundingClientRect(),s=sandboxDrag.start;const x=Math.round(Math.max(0,Math.min(img.naturalWidth,(ev.clientX-r.left)*img.naturalWidth/r.width))),y=Math.round(Math.max(0,Math.min(img.naturalHeight,(ev.clientY-r.top)*img.naturalHeight/r.height)));sandboxDrag=null;addSandboxBox({x:Math.min(s.x,x),y:Math.min(s.y,y),w:Math.abs(x-s.x),h:Math.abs(y-s.y)});});
+    stage.addEventListener('pointercancel',()=>cancelSandboxPointerState());
   }
 
   // ── Lossless WebP + SVG Object Trace & Isolate Controls ───────────────────
@@ -5701,7 +5788,7 @@
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) { e.preventDefault(); document.activeElement.blur(); return; }
-    if (e.key === 'Escape' && (sandboxDrag || ugEngine?.dragNode || ugEngine?.panning)) { e.preventDefault();sandboxDrag=null;ugEngine&&(ugEngine.dragNode=null,ugEngine.panning=false);return; }
+    if (e.key === 'Escape' && (sandboxDrag || ugEngine?.dragNode || ugEngine?.panning)) { e.preventDefault();cancelSandboxPointerState();ugEngine&&(ugEngine.dragNode=null,ugEngine.panning=false);return; }
     if (e.key === 'Escape' && (sandboxTool || state.splitArmed || state.isolateArmed)) {e.preventDefault();sandboxTool='';setSplitArmed(false);setIsolateArmed(false);$('lbImgStage').classList.remove('isolate-armed');if($('sandboxOverlay'))$('sandboxOverlay').style.display='none';return;}
     if (e.key === 'Escape' && document.querySelector('.more-filters[open],.ug-view-menu[open],.seek-details[open]')) {e.preventDefault();document.querySelectorAll('.more-filters[open],.ug-view-menu[open],.seek-details[open]').forEach(d=>d.open=false);return;}
     if (e.key === 'Escape' && document.querySelector('.more-pop.open,.fts-pop.open')) {e.preventDefault();document.querySelectorAll('.more-pop.open,.fts-pop.open').forEach(el=>el.classList.remove('open'));return;}

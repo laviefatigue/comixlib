@@ -330,6 +330,78 @@ test('panel cards are keyboard-focusable and restoreNavFocus restores focus acro
     ]
   );
 });
+test('sandbox slicer guards nav orderedKeys, async split races, pointer cleanup, child draft cleanup, and Studio CSS visibility',async()=>{
+  const html=await source('story-lineup.html');
+  const css=await source('studio.css');
+
+  // 1. Studio CSS regression guard: showcase-only class on #sandboxSplitResult and [hidden] rule
+  assert.match(html,/<div class="sandbox-split-result showcase-only" id="sandboxSplitResult" hidden>/,'#sandboxSplitResult carries sandbox-split-result showcase-only classes');
+  assert.match(css,/\.sandbox-split-result\[hidden\][\s\S]*?\{\s*display:\s*none\s*!important;\s*\}/,'studio.css enforces display:none !important on .sandbox-split-result[hidden]');
+  assert.match(css,/body\.showcase-mode \.sandbox-split-result\s*\{[^}]*display:\s*flex\s*!important/,'studio.css preserves flex layout for .sandbox-split-result in showcase mode');
+
+  // 2. replaceKeysInNavFrames runtime + call-site checks
+  const navHelperMatch=html.match(/function replaceKeysInNavFrames\(oldKeys,\s*newKeys\)\s*\{[\s\S]*?\n  \}/);
+  assert.ok(navHelperMatch,'replaceKeysInNavFrames helper exists');
+  const navStack=[
+    {route:'strip',panelKey:null,focusCardKey:'#02',orderedKeys:['#01','#02','#03']},
+    {route:'inspector',panelKey:'#02',focusCardKey:null,orderedKeys:['#01','#02','#03']},
+  ];
+  const replaceKeysInNavFrames=vm.runInNewContext('('+navHelperMatch[0]+')',{navStack,Set,Array});
+  replaceKeysInNavFrames(['#02'],['#02a','#02b','#02c']);
+  assert.deepEqual(Array.from(navStack[0].orderedKeys),['#01','#02a','#02b','#02c','#03'],'strip frame orderedKeys updated after split');
+  assert.deepEqual(Array.from(navStack[1].orderedKeys),['#01','#02a','#02b','#02c','#03'],'inspector frame orderedKeys updated after split');
+  assert.equal(navStack[0].focusCardKey,'#02a');
+  assert.equal(navStack[1].panelKey,'#02a');
+  replaceKeysInNavFrames(['#02a','#02b','#02c'],['#02']);
+  assert.deepEqual(Array.from(navStack[0].orderedKeys),['#01','#02','#03'],'strip frame orderedKeys restored after rejoin');
+  assert.deepEqual(Array.from(navStack[1].orderedKeys),['#01','#02','#03'],'inspector frame orderedKeys restored after rejoin');
+  assert.equal(navStack[0].focusCardKey,'#02');
+  assert.equal(navStack[1].panelKey,'#02');
+
+  // 3. Async split race cancellation token + child re-split guard + child draft cleanup
+  assert.match(html,/sandboxSplitRunId = 0/,'monotonic sandboxSplitRunId token declared');
+  const runSplitStart=html.indexOf('async function runSandboxSplit()');
+  const rejoinStart=html.indexOf('function rejoinSandboxSplit(parentKey)');
+  const renderResultStart=html.indexOf('function renderSandboxSplitResult(item)');
+  assert.ok(runSplitStart>0&&rejoinStart>runSplitStart&&renderResultStart>rejoinStart);
+  const runSplitSrc=html.slice(runSplitStart,rejoinStart);
+  const rejoinSrc=html.slice(rejoinStart,renderResultStart);
+  assert.match(runSplitSrc,/if \(!showcase \|\| !item \|\| item\.sandbox_split\) return;/,'runSandboxSplit guards against re-splitting sandbox child panels');
+  assert.match(runSplitSrc,/const runId = \+\+sandboxSplitRunId;/,'runSandboxSplit captures monotonic runId');
+  assert.match(runSplitSrc,/runId !== sandboxSplitRunId \|\| state\.lightboxKey !== sourceKey \|\| !findItemByKey\(sourceKey\)/,'runSandboxSplit validates runId/key after async toBlob and revokes blobs on cancellation');
+  assert.ok(runSplitSrc.indexOf('drawImage(img, 0, y0') < runSplitSrc.indexOf('await canvasToBlob('),'slices are drawn synchronously before awaiting toBlob');
+  assert.match(runSplitSrc,/replaceKeysInNavFrames\(\[item\.key\],\s*children\.map\(c => c\.key\)\)/,'runSandboxSplit updates nav frames orderedKeys');
+  assert.match(rejoinSrc,/sandboxSplitRunId\+\+/,'rejoinSandboxSplit invalidates in-flight splits');
+  assert.match(rejoinSrc,/replaceKeysInNavFrames\(childKeys,\s*\[entry\.parent\.key\]\)/,'rejoinSandboxSplit restores nav frames orderedKeys');
+  assert.match(rejoinSrc,/sandboxDrafts\.delete\(sandboxKey\(childKey\)\)/,'rejoinSandboxSplit clears child sandboxDrafts');
+
+  // 4. Centralized cancelSandboxPointerState helper + call sites
+  const cancelMatch=html.match(/function cancelSandboxPointerState\(\)\s*\{[\s\S]*?\n  \}/);
+  assert.ok(cancelMatch,'cancelSandboxPointerState helper exists');
+  const released=[];
+  const overlay={style:{display:'block'},className:'sandbox-span'};
+  const stage={hasPointerCapture:(id)=>id===7,releasePointerCapture:(id)=>released.push(id)};
+  const cancelCtx={
+    sandboxDrag:{start:{x:1,y:2},pointerId:7},
+    highlightBBox:{x:1,y:2,w:10,h:10},
+    $:(id)=>id==='lbImgStage'?stage:(id==='sandboxOverlay'?overlay:null),
+  };
+  vm.runInNewContext(cancelMatch[0]+';cancelSandboxPointerState();',cancelCtx);
+  assert.deepEqual(released,[7],'cancelSandboxPointerState releases active pointer capture');
+  assert.equal(cancelCtx.sandboxDrag,null,'cancelSandboxPointerState clears sandboxDrag');
+  assert.equal(cancelCtx.highlightBBox,null,'cancelSandboxPointerState clears highlightBBox');
+  assert.equal(overlay.style.display,'none','cancelSandboxPointerState hides sandboxOverlay');
+
+  const openLbSrc=html.slice(html.indexOf('function openLightbox(key)'),html.indexOf('async function hydrateFullPanelIfSlim(key)'));
+  const closeLbSrc=html.slice(html.indexOf('function closeLightbox()'),html.indexOf('function renderLightboxScene(item)'));
+  const setModeSrc=html.slice(html.indexOf('function setSandboxMode(mode)'),html.indexOf('function currentDraft()'));
+  assert.match(openLbSrc,/cancelSandboxPointerState\(\)/,'openLightbox calls cancelSandboxPointerState');
+  assert.match(openLbSrc,/sandboxSplitRunId\+\+/,'openLightbox increments sandboxSplitRunId on panel change');
+  assert.match(closeLbSrc,/cancelSandboxPointerState\(\)/,'closeLightbox calls cancelSandboxPointerState');
+  assert.match(setModeSrc,/cancelSandboxPointerState\(\)/,'setSandboxMode calls cancelSandboxPointerState');
+  assert.match(runSplitSrc,/cancelSandboxPointerState\(\)/,'runSandboxSplit calls cancelSandboxPointerState');
+  assert.match(rejoinSrc,/cancelSandboxPointerState\(\)/,'rejoinSandboxSplit calls cancelSandboxPointerState');
+});
 test('all generated scripts compile without JavaScript syntax errors',async()=>{
   const html=await source('story-lineup.html');const inline=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];assert.ok(inline);assert.doesNotThrow(()=>new vm.Script(inline));
   for(const name of ['graph-engine.js','showcase-adapter.js']) { const script=await source(name); assert.doesNotThrow(()=>new vm.Script(script)); }

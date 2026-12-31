@@ -1609,6 +1609,9 @@ body.showcase-mode .sandbox-slices:empty { display:none !important; }
 body.showcase-mode .sandbox-tray { display:block !important; margin-top:8px; }
 .sandbox-tray article { margin:0; text-align:left; cursor:default; } .sandbox-tray article input { max-width:100%; width:100%; margin-bottom:4px; padding:3px 5px; background:#0b1322; border:1px solid var(--border); border-radius:4px; color:#e2e8f0; font-size:11px; }
 .sandbox-split-result { display:flex; flex-direction:column; gap:8px; padding:9px 10px; border-radius:8px; background:rgba(13, 25, 42, 0.94); border:1px solid rgba(56, 189, 248, 0.45); }
+body.showcase-mode .sandbox-split-result { display:flex !important; }
+.sandbox-split-result[hidden],
+body.showcase-mode .sandbox-split-result[hidden] { display: none !important; }
 .sandbox-split-result-head { display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:#bae6fd; }
 .sandbox-split-list { display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto; }
 .sandbox-split-row { display:flex; align-items:center; gap:8px; padding:5px 6px; border-radius:7px; background:#101c2f; border:1px solid #263952; }
