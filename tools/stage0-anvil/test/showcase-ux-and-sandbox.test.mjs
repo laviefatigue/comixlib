@@ -436,7 +436,10 @@ test('Guided Tour guards async races, nav sync, focus restoration, ARIA/CSS, and
   assert.match(html,/function clearTourPendingListeners\(\)/,'clearTourPendingListeners helper exists');
   assert.match(html,/function attachTourImgListeners\(img,\s*onLoad,\s*onError\)/,'attachTourImgListeners helper exists');
   assert.match(html,/guidedTourOpener = document\.activeElement \|\| null;/,'goToGuidedTourStop captures guidedTourOpener when opening');
-  assert.match(html,/if \(restoreFocus && opener && opener\.isConnected && typeof opener\.focus === 'function'\)/,'closeGuidedTour restores focus to opener when connected');
+  assert.match(html,/function isTourElementFocusable\(el\)/,'isTourElementFocusable helper exists');
+  assert.match(html,/const target = isTourElementFocusable\(opener\)[\s\S]*?isTourElementFocusable\(\$\('btnHowRuns'\)\) \? \$\('btnHowRuns'\) : null/,'closeGuidedTour falls back to visible btnHowRuns when opener is not focusable');
+  assert.match(html,/const opened = Boolean\(\$\('lbBackdrop'\)\?\.classList\.contains\('open'\) && state\.lightboxKey === target\.key\);\s*if \(!opened\) return \{ ok: false, reason: 'open-failed' \};/,'startSandboxTour verifies inspector opened on target.key and returns open-failed otherwise');
+  assert.match(html,/if \(!lbImg\) \{\s*markLoadError\(\);\s*\} else if \(lbImg\.complete && lbImg\.naturalWidth > 0\) \{\s*markReady\(\);\s*\} else if \(lbImg\.complete && lbImg\.naturalWidth === 0\) \{\s*markLoadError\(\);\s*\}/,'Stop 5 calls markLoadError on missing or already-failed lbImg and never markReady');
   assert.match(html,/if \(guidedTourIndex >= 0 && !guidedTourTransitioning\)/,'manual closeLightbox closes tour unless transitioning');
   assert.match(html,/window\.addEventListener\('hashchange',[\s\S]*?!guidedTourTransitioning[\s\S]*?\+\+sandboxTourReqId;/,'hashchange invalidates tour and sandboxTourReqId');
   assert.match(html,/const reqId = \+\+sandboxTourReqId;/,'startSandboxTour mints monotonic sandboxTourReqId');
@@ -479,6 +482,8 @@ test('Guided Tour guards async races, nav sync, focus restoration, ARIA/CSS, and
       removeAttribute(k){attrs.delete(k);},
       getAttribute(k){return attrs.has(k)?attrs.get(k):null;},
       classList:{
+        add(c){classes.add(c);},
+        remove(c){classes.delete(c);},
         toggle(c,force){if(force===undefined){if(classes.has(c))classes.delete(c);else classes.add(c);}else if(force)classes.add(c);else classes.delete(c);},
         contains(c){return classes.has(c);},
       },
@@ -521,6 +526,156 @@ test('Guided Tour guards async races, nav sync, focus restoration, ARIA/CSS, and
   const showcaseStop5Ready=runRenderCard(true,4,{});
   assert.equal(showcaseStop5Ready.storyTourTry.hidden,false,'Showcase mode keeps #storyTourTry visible when ready');
   assert.equal(showcaseStop5Ready.storyTourTry.disabled,false,'Showcase mode enables #storyTourTry when ready');
+
+  // Runtime check: startSandboxTour returns open-failed when inspector fails to open on target.key
+  const startSandboxMatch=html.match(/async function startSandboxTour\(opts = \{\}\) \{[\s\S]*?\n  \}/);
+  assert.ok(startSandboxMatch,'startSandboxTour extracted');
+  const runStartSandbox=async({openBackdrop,openedKey})=>{
+    const lbBackdrop=makeMockEl();
+    if(openBackdrop)lbBackdrop.classList.toggle('open',true);
+    let armed=0,tabSet=0;
+    const state={lightboxKey:null};
+    const ctx={
+      sandboxTourReqId:0,
+      window:{__COMIX_SHOWCASE__:true},
+      state,
+      $:(id)=>id==='lbBackdrop'?lbBackdrop:null,
+      fetch:async()=>({ok:true,json:async()=>({tour_example_key:'ch001:P010'})}),
+      getActiveList:()=>[{key:'ch001:P010',chapter:'ch001',height_px:2400}],
+      navigateTo:()=>{state.lightboxKey=openedKey;},
+      setLbTab:()=>{tabSet++;},
+      armSandboxTool:()=>{armed++;},
+      withTourTransition:(fn)=>fn(),
+    };
+    const fn=vm.runInNewContext(studioCopyMatch[0]+';('+startSandboxMatch[0]+')',ctx);
+    const res=await fn({fromTour:true});
+    return {res,armed,tabSet};
+  };
+  const failedOpen=await runStartSandbox({openBackdrop:false,openedKey:'ch001:P010'});
+  assert.deepEqual(JSON.parse(JSON.stringify(failedOpen.res)),{ok:false,reason:'open-failed'},'startSandboxTour returns open-failed when backdrop does not open');
+  assert.equal(failedOpen.armed,0,'startSandboxTour does not arm cut tool when open fails');
+  const wrongKeyOpen=await runStartSandbox({openBackdrop:true,openedKey:'ch001:P999'});
+  assert.deepEqual(JSON.parse(JSON.stringify(wrongKeyOpen.res)),{ok:false,reason:'open-failed'},'startSandboxTour returns open-failed when lightboxKey does not match target.key');
+  const goodOpen=await runStartSandbox({openBackdrop:true,openedKey:'ch001:P010'});
+  assert.deepEqual(JSON.parse(JSON.stringify(goodOpen.res)),{ok:true,key:'ch001:P010'},'startSandboxTour returns ok when inspector opens on target.key');
+  assert.equal(goodOpen.armed,1,'startSandboxTour arms cut tool when inspector opens in showcase mode');
+
+  // Runtime check: Stop 5 image-readiness handles !lbImg, failed complete image (naturalWidth===0), ready image, and pending image
+  const goToStopMatch=html.match(/async function goToGuidedTourStop\(idx\) \{[\s\S]*?\n  \}/);
+  assert.ok(goToStopMatch,'goToGuidedTourStop extracted');
+  const runStop5=async(lbImgValue)=>{
+    const els={
+      storyTourKicker:makeMockEl(),
+      storyTourDots:makeMockEl(),
+      storyTourTitle:makeMockEl(),
+      storyTourWhy:makeMockEl(),
+      storyTourTip:makeMockEl(),
+      storyTourCard:makeMockEl(),
+      storyTourPrev:makeMockEl(),
+      storyTourTry:makeMockEl(),
+      storyTourNext:makeMockEl(),
+      btnHowRuns:makeMockEl(),
+      howRuns:makeMockEl(),
+      lbImg:lbImgValue,
+    };
+    const highlights=[];
+    const listeners=[];
+    if(lbImgValue && !lbImgValue.addEventListener){
+      lbImgValue.addEventListener=(type,fn)=>listeners.push(['add',type,fn]);
+      lbImgValue.removeEventListener=(type,fn)=>listeners.push(['remove',type,fn]);
+    }
+    const ctx={
+      window:{__COMIX_SHOWCASE__:true},
+      document:{activeElement:null,createElement:()=>makeMockEl(),querySelectorAll:()=>[],getElementById:()=>null},
+      $:(id)=>els[id]??null,
+      Array,
+      Math,
+      Number,
+      state:{lightboxKey:'ch001:P010'},
+      guidedTourIndex:-1,
+      guidedTourOpener:null,
+      guidedTourRunId:0,
+      sandboxTourReqId:0,
+      guidedTourTargetKey:null,
+      tourImgCleanup:null,
+      clearTourHighlight:()=>{},
+      applyTourHighlight:(id)=>highlights.push(id),
+      requestAnimationFrame:(fn)=>fn(),
+      startSandboxTour:async()=>({ok:true,key:'ch001:P010'}),
+    };
+    const script=stopsMatch[0]+'\n'+studioCopyMatch[0]+'\n'+imgCleanupMatch[0]+'\n'+renderCardMatch[0]+'\n('+goToStopMatch[0]+')';
+    const fn=vm.runInNewContext(script,ctx);
+    await fn(4);
+    return {els,highlights,listeners};
+  };
+  const missingImgRes=await runStop5(null);
+  assert.equal(missingImgRes.els.storyTourTry.disabled,true,'!lbImg keeps #storyTourTry disabled (never markReady)');
+  assert.match(missingImgRes.els.storyTourTip.textContent,/Couldn't load the sample panel image/,'!lbImg shows load-error tip');
+  assert.equal(missingImgRes.highlights.length,0,'!lbImg does not apply ready highlight');
+
+  const brokenImgRes=await runStop5({complete:true,naturalWidth:0});
+  assert.equal(brokenImgRes.els.storyTourTry.disabled,true,'complete image with naturalWidth===0 keeps #storyTourTry disabled');
+  assert.match(brokenImgRes.els.storyTourTip.textContent,/Couldn't load the sample panel image/,'complete image with naturalWidth===0 shows load-error tip');
+  assert.equal(brokenImgRes.highlights.length,0,'broken image does not apply ready highlight');
+
+  const readyImgRes=await runStop5({complete:true,naturalWidth:900});
+  assert.equal(readyImgRes.els.storyTourTry.disabled,false,'complete image with naturalWidth>0 enables #storyTourTry');
+  assert.deepEqual(readyImgRes.highlights,['lbDetectSplits'],'ready image highlights #lbDetectSplits');
+
+  const pendingImgRes=await runStop5({complete:false,naturalWidth:0});
+  assert.equal(pendingImgRes.els.storyTourTry.disabled,true,'pending image keeps #storyTourTry disabled until load');
+  assert.equal(pendingImgRes.listeners.filter(x=>x[0]==='add').length,2,'pending image attaches load and error listeners');
+
+  // Runtime check: isTourElementFocusable and closeGuidedTour fallback to btnHowRuns
+  const closeTourMatch=html.match(/function isTourElementFocusable\(el\)[\s\S]*?function closeGuidedTour\(\{ restoreFocus = true \} = \{\}\) \{[\s\S]*?\n  \}/);
+  assert.ok(closeTourMatch,'isTourElementFocusable and closeGuidedTour extracted');
+  const makeFocusTarget=(id,{connected=true,disabled=false,rects=1,visibility='visible'}={})=>({
+    id,isConnected:connected,disabled,visibility,
+    getClientRects(){return Array.from({length:rects},()=>({width:10,height:10}));},
+    focus(opts){this.focusedWith=opts||true;},
+    focusedWith:null,
+  });
+  const runCloseTour=({opener,howRuns,restoreFocus=true})=>{
+    const card=makeMockEl();
+    const howRunsEl={...makeMockEl(),...howRuns};
+    const ctx={
+      guidedTourRunId:1,
+      sandboxTourReqId:1,
+      guidedTourIndex:2,
+      guidedTourTargetKey:'ch001:P010',
+      guidedTourOpener:opener,
+      clearTourPendingListeners:()=>{},
+      clearTourHighlight:()=>{},
+      $:(id)=>id==='storyTourCard'?card:(id==='btnHowRuns'?howRunsEl:null),
+      getComputedStyle:(el)=>({visibility:el.visibility||'visible'}),
+    };
+    vm.runInNewContext(closeTourMatch[0]+';closeGuidedTour({restoreFocus});',{...ctx,restoreFocus});
+    return {openerFocused:opener?.focusedWith||null,howRunsFocused:howRunsEl.focusedWith||null};
+  };
+  const visibleOpener=makeFocusTarget('btnStartTour');
+  const visibleHowRuns=makeFocusTarget('btnHowRuns');
+  const resVisible=runCloseTour({opener:visibleOpener,howRuns:visibleHowRuns});
+  assert.ok(resVisible.openerFocused,'closeGuidedTour focuses visible connected opener');
+  assert.equal(resVisible.howRunsFocused,null,'closeGuidedTour does not focus fallback when opener is focusable');
+
+  const hiddenOpener=makeFocusTarget('btnStartTour',{rects:0});
+  const resFallbackHidden=runCloseTour({opener:hiddenOpener,howRuns:makeFocusTarget('btnHowRuns')});
+  assert.equal(resFallbackHidden.openerFocused,null,'hidden opener (0 rects) is not focused');
+  assert.ok(resFallbackHidden.howRunsFocused,'closeGuidedTour falls back to visible btnHowRuns when opener is display:none');
+
+  const invisibleOpener=makeFocusTarget('btnStartTour',{visibility:'hidden'});
+  const resFallbackVis=runCloseTour({opener:invisibleOpener,howRuns:makeFocusTarget('btnHowRuns')});
+  assert.equal(resFallbackVis.openerFocused,null,'visibility:hidden opener is not focused');
+  assert.ok(resFallbackVis.howRunsFocused,'closeGuidedTour falls back to visible btnHowRuns when opener has visibility:hidden');
+
+  const disabledOpener=makeFocusTarget('btnStartTour',{disabled:true});
+  const resFallbackDisabled=runCloseTour({opener:disabledOpener,howRuns:makeFocusTarget('btnHowRuns')});
+  assert.equal(resFallbackDisabled.openerFocused,null,'disabled opener is not focused');
+  assert.ok(resFallbackDisabled.howRunsFocused,'closeGuidedTour falls back to visible btnHowRuns when opener is disabled');
+
+  const resNoneFocusable=runCloseTour({opener:makeFocusTarget('btnStartTour',{connected:false}),howRuns:makeFocusTarget('btnHowRuns',{rects:0})});
+  assert.equal(resNoneFocusable.openerFocused,null,'disconnected opener is not focused');
+  assert.equal(resNoneFocusable.howRunsFocused,null,'unfocusable btnHowRuns is not focused');
 });
 test('all generated scripts compile without JavaScript syntax errors',async()=>{
   const html=await source('story-lineup.html');const inline=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];assert.ok(inline);assert.doesNotThrow(()=>new vm.Script(inline));

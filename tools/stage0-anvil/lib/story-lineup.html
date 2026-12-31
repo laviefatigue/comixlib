@@ -5974,25 +5974,24 @@
           }
         });
       };
-      const img = $('lbImg');
-      if (img && img.complete && img.naturalWidth > 0) {
+      const markLoadError = () => {
+        if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx) return;
+        const tryBtn = $('storyTourTry');
+        if (tryBtn && isTourShowcaseMode()) {
+          tryBtn.disabled = true;
+          tryBtn.textContent = '⚡ Run Auto-Detect';
+        }
+        $('storyTourTip').textContent = "Couldn't load the sample panel image — try clicking Auto-Detect Cuts on the right once it appears.";
+      };
+      const lbImg = $('lbImg');
+      if (!lbImg) {
+        markLoadError();
+      } else if (lbImg.complete && lbImg.naturalWidth > 0) {
         markReady();
-      } else if (img) {
-        attachTourImgListeners(
-          img,
-          () => markReady(),
-          () => {
-            if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx) return;
-            const tryBtn = $('storyTourTry');
-            if (tryBtn && isTourShowcaseMode()) {
-              tryBtn.disabled = true;
-              tryBtn.textContent = '⚡ Run Auto-Detect';
-            }
-            $('storyTourTip').textContent = "Couldn't load the sample panel image — try clicking Auto-Detect Cuts on the right once it appears.";
-          }
-        );
+      } else if (lbImg.complete && lbImg.naturalWidth === 0) {
+        markLoadError();
       } else {
-        markReady();
+        attachTourImgListeners(lbImg, () => markReady(), () => markLoadError());
       }
       return;
     }
@@ -6020,6 +6019,9 @@
   function startGuidedTour(startIdx = 0) {
     return goToGuidedTourStop(startIdx);
   }
+  function isTourElementFocusable(el) {
+    return !!(el && el.isConnected && !el.disabled && typeof el.focus === 'function' && el.getClientRects && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+  }
   function closeGuidedTour({ restoreFocus = true } = {}) {
     ++guidedTourRunId;
     ++sandboxTourReqId;
@@ -6031,8 +6033,11 @@
     $('btnHowRuns').classList.remove('active');
     const opener = guidedTourOpener;
     guidedTourOpener = null;
-    if (restoreFocus && opener && opener.isConnected && typeof opener.focus === 'function') {
-      opener.focus({ preventScroll: true });
+    if (restoreFocus) {
+      const target = isTourElementFocusable(opener)
+        ? opener
+        : (isTourElementFocusable($('btnHowRuns')) ? $('btnHowRuns') : null);
+      if (target) target.focus({ preventScroll: true });
     }
   }
 
@@ -6099,11 +6104,15 @@
     if (!target) return { ok: false, reason: 'no-panel' };
     const openTarget = () => {
       navigateTo('inspector', { panelKey: target.key, activeTab: 'edit' });
-      if ($('lbBackdrop')?.classList.contains('open')) setLbTab('edit');
-      if (isTourShowcaseMode()) armSandboxTool('cut', true);
+      if ($('lbBackdrop')?.classList.contains('open') && state.lightboxKey === target.key) {
+        setLbTab('edit');
+        if (isTourShowcaseMode()) armSandboxTool('cut', true);
+      }
     };
     if (fromTour) withTourTransition(openTarget);
     else openTarget();
+    const opened = Boolean($('lbBackdrop')?.classList.contains('open') && state.lightboxKey === target.key);
+    if (!opened) return { ok: false, reason: 'open-failed' };
     return { ok: true, key: target.key };
   }
   $('btnTrySlice').onclick = () => {
