@@ -304,11 +304,13 @@ test('panel cards are keyboard-focusable and restoreNavFocus restores focus acro
     querySelector(sel){if(sel==='.card[data-key="ribbon:ch001:P001"]')return cardEl;return null;},
     getElementById(id){return byId[id]||null;},
   };
-  const restoreNavFocus=vm.runInNewContext('('+fnMatch[0]+')',{
+  const focusCtx={
     document:doc,
     CSS:{escape:(s)=>s},
     $:(id)=>byId[id]||null,
-  });
+    guidedTourIndex:-1,
+  };
+  const restoreNavFocus=vm.runInNewContext('('+fnMatch[0]+')',focusCtx);
 
   restoreNavFocus({route:'strip',focusCardKey:'ribbon:ch001:P001',focusId:'btnCharWeb'});
   restoreNavFocus({route:'strip',focusCardKey:null,focusId:'btnCharWeb'});
@@ -319,6 +321,10 @@ test('panel cards are keyboard-focusable and restoreNavFocus restores focus acro
   restoreNavFocus({route:'sheet'});
   restoreNavFocus({route:'dialogue'});
   restoreNavFocus({route:'atlas'});
+
+  // Active Guided Tour must suppress nav focus theft
+  focusCtx.guidedTourIndex=2;
+  restoreNavFocus({route:'dialogue'});
 
   assert.deepEqual(
     JSON.parse(JSON.stringify(focused)),
@@ -383,14 +389,18 @@ test('sandbox slicer guards nav orderedKeys, async split races, pointer cleanup,
   const cancelMatch=html.match(/function cancelSandboxPointerState\(\)\s*\{[\s\S]*?\n  \}/);
   assert.ok(cancelMatch,'cancelSandboxPointerState helper exists');
   const released=[];
+  let cutlineCancelled=0;
   const overlay={style:{display:'block'},className:'sandbox-span'};
   const stage={hasPointerCapture:(id)=>id===7,releasePointerCapture:(id)=>released.push(id)};
   const cancelCtx={
+    activeCutlineCancel:()=>{cutlineCancelled++;},
     sandboxDrag:{start:{x:1,y:2},pointerId:7},
     highlightBBox:{x:1,y:2,w:10,h:10},
     $:(id)=>id==='lbImgStage'?stage:(id==='sandboxOverlay'?overlay:null),
   };
   vm.runInNewContext(cancelMatch[0]+';cancelSandboxPointerState();',cancelCtx);
+  assert.equal(cutlineCancelled,1,'cancelSandboxPointerState invokes activeCutlineCancel');
+  assert.equal(cancelCtx.activeCutlineCancel,null,'cancelSandboxPointerState clears activeCutlineCancel');
   assert.deepEqual(released,[7],'cancelSandboxPointerState releases active pointer capture');
   assert.equal(cancelCtx.sandboxDrag,null,'cancelSandboxPointerState clears sandboxDrag');
   assert.equal(cancelCtx.highlightBBox,null,'cancelSandboxPointerState clears highlightBBox');
@@ -403,6 +413,114 @@ test('sandbox slicer guards nav orderedKeys, async split races, pointer cleanup,
   assert.match(closeLbSrc,/cancelSandboxPointerState\(\)/,'closeLightbox calls cancelSandboxPointerState');
   assert.match(runSplitSrc,/cancelSandboxPointerState\(\)/,'runSandboxSplit calls cancelSandboxPointerState');
   assert.match(rejoinSrc,/cancelSandboxPointerState\(\)/,'rejoinSandboxSplit calls cancelSandboxPointerState');
+});
+test('Guided Tour guards async races, nav sync, focus restoration, ARIA/CSS, and Studio-safe Stop 5',async()=>{
+  const html=await source('story-lineup.html');
+  const css=await source('studio.css');
+
+  // CSS visibility and viewport height guards
+  assert.match(css,/\.story-tour-card\s*\{[^}]*max-height:\s*calc\(100vh - 32px\);[^}]*overflow-y:\s*auto;/,'studio.css caps .story-tour-card height with calc(100vh - 32px) and overflow-y: auto');
+  assert.match(css,/\.story-tour-card\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/,'studio.css enforces display:none !important on .story-tour-card[hidden]');
+
+  // Semantic nav landmark + aria-current="step" (not role="tablist")
+  assert.match(html,/<nav class="story-tour-dots" id="storyTourDots" aria-label="Tour stops"><\/nav>/,'#storyTourDots uses semantic <nav> landmark');
+  assert.doesNotMatch(html,/id="storyTourDots"[^>]*role="tablist"/,'#storyTourDots does not misuse role="tablist"');
+  assert.match(html,/dot\.setAttribute\('aria-current',\s*'step'\)/,'active tour dot sets aria-current="step"');
+  assert.match(html,/dot\.removeAttribute\('aria-current'\)/,'inactive tour dots clear aria-current');
+
+  // Async safety, nav sync, listener cleanup, opener focus restoration, and sandboxTourReqId
+  assert.match(html,/let guidedTourTransitioning = false;/,'guidedTourTransitioning flag declared');
+  assert.match(html,/let guidedTourOpener = null;/,'guidedTourOpener tracker declared');
+  assert.match(html,/let sandboxTourReqId = 0;/,'sandboxTourReqId monotonic token declared');
+  assert.match(html,/function withTourTransition\(fn\)/,'withTourTransition helper exists');
+  assert.match(html,/function clearTourPendingListeners\(\)/,'clearTourPendingListeners helper exists');
+  assert.match(html,/function attachTourImgListeners\(img,\s*onLoad,\s*onError\)/,'attachTourImgListeners helper exists');
+  assert.match(html,/guidedTourOpener = document\.activeElement \|\| null;/,'goToGuidedTourStop captures guidedTourOpener when opening');
+  assert.match(html,/if \(restoreFocus && opener && opener\.isConnected && typeof opener\.focus === 'function'\)/,'closeGuidedTour restores focus to opener when connected');
+  assert.match(html,/if \(guidedTourIndex >= 0 && !guidedTourTransitioning\)/,'manual closeLightbox closes tour unless transitioning');
+  assert.match(html,/window\.addEventListener\('hashchange',[\s\S]*?!guidedTourTransitioning[\s\S]*?\+\+sandboxTourReqId;/,'hashchange invalidates tour and sandboxTourReqId');
+  assert.match(html,/const reqId = \+\+sandboxTourReqId;/,'startSandboxTour mints monotonic sandboxTourReqId');
+  assert.match(html,/if \(reqId !== sandboxTourReqId \|\| \(guardFn && !guardFn\(\)\)\)/,'startSandboxTour aborts stale async responses');
+
+  // Runtime check for clearTourPendingListeners / attachTourImgListeners
+  const imgCleanupMatch=html.match(/function clearTourPendingListeners\(\)[\s\S]*?function attachTourImgListeners\(img,\s*onLoad,\s*onError\)\s*\{[\s\S]*?\n  \}/);
+  assert.ok(imgCleanupMatch,'clearTourPendingListeners and attachTourImgListeners extracted');
+  const listenerLog=[];
+  const fakeImg={
+    addEventListener(type,fn){listenerLog.push(['add',type,fn]);},
+    removeEventListener(type,fn){listenerLog.push(['remove',type,fn]);},
+  };
+  const imgCtx={tourImgCleanup:null};
+  vm.runInNewContext(imgCleanupMatch[0]+';attachTourImgListeners(img,()=>{},()=>{});clearTourPendingListeners();',{...imgCtx,img:fakeImg});
+  assert.equal(listenerLog.filter(x=>x[0]==='add').length,2,'attaches load and error listeners');
+  assert.equal(listenerLog.filter(x=>x[0]==='remove').length,2,'clearTourPendingListeners removes both load and error listeners');
+
+  // Studio-safe Stop 5 handling (structural + runtime renderTourCard check)
+  assert.match(html,/const STUDIO_SLICE_WHY = /,'Studio-safe Stop 5 why copy defined');
+  assert.match(html,/const STUDIO_SLICE_TIP = /,'Studio-safe Stop 5 tip copy defined');
+  assert.match(html,/function isTourShowcaseMode\(\)/,'isTourShowcaseMode helper exists');
+  assert.match(html,/if \(!isTourShowcaseMode\(\)\) return;/,'storyTourTry click handler refuses Studio mode');
+  assert.match(html,/if \(isTourShowcaseMode\(\)\) armSandboxTool\('cut', true\);/,'startSandboxTour arms cut tool only in showcase mode');
+
+  const stopsMatch=html.match(/const GUIDED_TOUR_STOPS = \[[\s\S]*?\n  \];/);
+  const studioCopyMatch=html.match(/const STUDIO_SLICE_WHY = [\s\S]*?function isTourShowcaseMode\(\)[\s\S]*?\n  \}/);
+  const renderCardMatch=html.match(/function renderTourCard\(idx,[\s\S]*?\n  \}/);
+  assert.ok(stopsMatch&&studioCopyMatch&&renderCardMatch,'tour stops, Studio copy, and renderTourCard extracted');
+
+  const makeMockEl=()=>{
+    const attrs=new Map();
+    const classes=new Set();
+    return {
+      textContent:'',hidden:false,disabled:false,title:'',className:'',children:[],
+      get firstChild(){return this.children[0]||null;},
+      append(c){this.children.push(c);},
+      remove(){},
+      setAttribute(k,v){attrs.set(k,String(v));},
+      removeAttribute(k){attrs.delete(k);},
+      getAttribute(k){return attrs.has(k)?attrs.get(k):null;},
+      classList:{
+        toggle(c,force){if(force===undefined){if(classes.has(c))classes.delete(c);else classes.add(c);}else if(force)classes.add(c);else classes.delete(c);},
+        contains(c){return classes.has(c);},
+      },
+    };
+  };
+  const runRenderCard=(isShowcase,idx,opts)=>{
+    const els={
+      storyTourKicker:makeMockEl(),
+      storyTourDots:makeMockEl(),
+      storyTourTitle:makeMockEl(),
+      storyTourWhy:makeMockEl(),
+      storyTourTip:makeMockEl(),
+      storyTourCard:makeMockEl(),
+      storyTourPrev:makeMockEl(),
+      storyTourTry:makeMockEl(),
+      storyTourNext:makeMockEl(),
+    };
+    const ctx={
+      window:{__COMIX_SHOWCASE__:isShowcase},
+      document:{createElement:()=>makeMockEl()},
+      $:(id)=>els[id],
+      Array,
+      goToGuidedTourStop:()=>{},
+    };
+    vm.runInNewContext(stopsMatch[0]+'\n'+studioCopyMatch[0]+'\n'+renderCardMatch[0]+';renderTourCard(idx, opts);',{...ctx,idx,opts});
+    return els;
+  };
+
+  const studioStop5=runRenderCard(false,4,{});
+  assert.equal(studioStop5.storyTourTry.hidden,true,'Studio mode hides #storyTourTry on Stop 5');
+  assert.equal(studioStop5.storyTourTry.disabled,true,'Studio mode disables #storyTourTry on Stop 5');
+  assert.match(studioStop5.storyTourWhy.textContent,/Studio|local working library/i,'Studio mode Stop 5 uses Studio-safe copy');
+  assert.doesNotMatch(studioStop5.storyTourWhy.textContent,/nothing saves/i,'Studio mode Stop 5 never claims nothing saves');
+  assert.equal(studioStop5.storyTourDots.children[4].getAttribute('aria-current'),'step','active Stop 5 dot carries aria-current="step"');
+  assert.equal(studioStop5.storyTourDots.children[0].getAttribute('aria-current'),null,'inactive Stop 1 dot omits aria-current');
+
+  const showcaseStop5Loading=runRenderCard(true,4,{tryState:'loading'});
+  assert.equal(showcaseStop5Loading.storyTourTry.hidden,false,'Showcase mode shows #storyTourTry on Stop 5');
+  assert.equal(showcaseStop5Loading.storyTourTry.disabled,true,'Showcase mode disables #storyTourTry while panel is loading');
+  const showcaseStop5Ready=runRenderCard(true,4,{});
+  assert.equal(showcaseStop5Ready.storyTourTry.hidden,false,'Showcase mode keeps #storyTourTry visible when ready');
+  assert.equal(showcaseStop5Ready.storyTourTry.disabled,false,'Showcase mode enables #storyTourTry when ready');
 });
 test('all generated scripts compile without JavaScript syntax errors',async()=>{
   const html=await source('story-lineup.html');const inline=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];assert.ok(inline);assert.doesNotThrow(()=>new vm.Script(inline));

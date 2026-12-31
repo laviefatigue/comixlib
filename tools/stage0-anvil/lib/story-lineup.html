@@ -1051,7 +1051,7 @@
   <div class="story-tour-head">
     <div class="story-tour-meta">
       <span class="story-tour-kicker" id="storyTourKicker">Stop 1 of 5</span>
-      <div class="story-tour-dots" id="storyTourDots" role="tablist" aria-label="Tour stops"></div>
+      <nav class="story-tour-dots" id="storyTourDots" aria-label="Tour stops"></nav>
     </div>
     <button type="button" class="btn story-tour-close" id="storyTourClose" aria-label="Close Guided Tour">✕</button>
   </div>
@@ -3299,6 +3299,7 @@
         ev.stopPropagation();
         ev.preventDefault();
         let didChange = false;
+        const origLine = { y: ln.y, source: ln.source, bandStart: ln.bandStart, bandEnd: ln.bandEnd, note: ln.note };
         el.classList.add('dragging');
         const img = $('lbImg');
         const onMove = (mv) => {
@@ -3321,15 +3322,31 @@
           const lblSpan = el.querySelector('.staged-cut-pill > span');
           if (lblSpan) lblSpan.textContent = `⇅ #${index + 1} · y=${pxY}px · MANUAL CUT`;
         };
-        const onUp = () => {
-          if(el.hasPointerCapture(ev.pointerId))el.releasePointerCapture(ev.pointerId);
+        const cleanupDrag = () => {
+          if (el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId);
           el.classList.remove('dragging');
           el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onCancel);
+          if (activeCutlineCancel === onCancel) activeCutlineCancel = null;
+        };
+        const onUp = () => {
+          cleanupDrag();
           state.stagedCuts.lines.sort((a, b) => a.y - b.y);
           renderStagedCuts(); if (showcase) { saveSandbox(); renderSandboxPreview(); }
         };
+        const onCancel = () => {
+          cleanupDrag();
+          if (didChange) {
+            Object.assign(ln, origLine);
+            renderStagedCuts();
+            if (showcase) { saveSandbox(); renderSandboxPreview(); }
+          }
+        };
+        activeCutlineCancel = onCancel;
         el.addEventListener('pointermove', onMove);
-        el.addEventListener('pointerup', onUp, {once:true});
+        el.addEventListener('pointerup', onUp, { once: true });
+        el.addEventListener('pointercancel', onCancel, { once: true });
       });
       el.addEventListener('click', (ev) => ev.stopPropagation());
       el.tabIndex = 0; el.addEventListener('keydown', ev => { if (!showcase) return; if (ev.key === 'Delete') { snapshotSandbox(); state.stagedCuts.lines = state.stagedCuts.lines.filter(x => x.id !== ln.id); renderStagedCuts(); saveSandbox(); renderSandboxPreview(); } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); const margin = Math.min(20, Math.floor((totalH - 1) / 2)); const next = Math.max(margin, Math.min(totalH - margin, ln.y + (ev.key === 'ArrowDown' ? 1 : -1) * (ev.shiftKey ? 10 : 1))); if (next === ln.y) return; snapshotSandbox(); ln.y = next; ln.source = 'manual'; ln.bandStart = null; ln.bandEnd = null; renderStagedCuts(); stage.querySelector('[data-cut-id="' + ln.id + '"]')?.focus(); saveSandbox(); renderSandboxPreview(); } });
@@ -3443,6 +3460,10 @@
   }
 
   function closeLightbox() {
+    if (guidedTourIndex >= 0 && !guidedTourTransitioning) {
+      closeGuidedTour({ restoreFocus: false });
+    }
+    if (!guidedTourTransitioning) ++sandboxTourReqId;
     sandboxSplitRunId++;
     cancelSandboxPointerState();
     state.lightboxKey = null;
@@ -4113,9 +4134,14 @@
   const sandboxSplits = new Map();
   const sandboxKey = key => (state.activeSeries || state.catalog?.series || 'showcase') + ':' + key;
   const cloneDraft = draft => structuredClone({ lines: draft.lines || [] });
-  let sandboxTool = '', sandboxDrag = null, sandboxPreviewFrame = 0, highlightBBox = null, sandboxSplitRunId = 0;
+  let sandboxTool = '', sandboxDrag = null, activeCutlineCancel = null, sandboxPreviewFrame = 0, highlightBBox = null, sandboxSplitRunId = 0;
 
   function cancelSandboxPointerState() {
+    if (activeCutlineCancel) {
+      const cancelCut = activeCutlineCancel;
+      activeCutlineCancel = null;
+      cancelCut();
+    }
     if (sandboxDrag) {
       const stage = $('lbImgStage');
       if (stage && sandboxDrag.pointerId != null && stage.hasPointerCapture?.(sandboxDrag.pointerId)) {
@@ -5630,6 +5656,13 @@
 
   // One route stack owns user-visible navigation. Frames preserve the exact origin surface.
   const navStack = []; let navCursor = 0, wikiRequestToken = 0, refRequestToken = 0;
+  let guidedTourIndex = -1;
+  let guidedTourRunId = 0;
+  let guidedTourTransitioning = false;
+  let guidedTourTargetKey = null;
+  let guidedTourOpener = null;
+  let tourImgCleanup = null;
+  let sandboxTourReqId = 0;
   const navRoot = () => ({route:'strip',panelKey:null,entityId:null,refId:null,wikiKind:null,wikiPath:null,wikiAnchor:null,query:'',filters:{},orderedKeys:[],layout:'horizontal',anchorPanelKey:null,anchorOffsetPx:0,scrollTop:0,activeTab:'scene',imageFit:'fit',camera:null,selectedNodeId:null,focusId:null,focusCardKey:null});
   navStack.push(navRoot());
   const frame = () => navStack[navCursor];
@@ -5657,7 +5690,7 @@
     eng._emitZoomChange();
   }
   function restoreNavFocus(f) {
-    if (!f) return;
+    if (!f || guidedTourIndex >= 0) return;
     const focusEl = (el) => el?.focus?.({ preventScroll: true });
     if (f.route === 'strip') {
       const escKey = f.focusCardKey ? (typeof CSS !== 'undefined' && CSS?.escape ? CSS.escape(f.focusCardKey) : String(f.focusCardKey).replace(/["\\]/g, '\\$&')) : '';
@@ -5707,6 +5740,8 @@
   }
   function navigateTo(route,props={}){
     if(!['strip','inspector','universe','constellation','sheet','dialogue','atlas'].includes(route))return;
+    if(guidedTourIndex>=0&&!guidedTourTransitioning)closeGuidedTour({restoreFocus:false});
+    if(!guidedTourTransitioning)++sandboxTourReqId;
     snapshotNav();const prev=frame();
     if(route==='inspector'&&prev.route==='strip'&&!prev.focusCardKey&&props.panelKey)prev.focusCardKey=props.panelKey;
     const f={...navRoot(),...props,route,entityId:props.entityId??prev.entityId??state.refWeb.entityId,filters:structuredClone(prev.filters||{}),layout:state.layout};
@@ -5714,10 +5749,28 @@
     if(navHash(f)===navHash(prev)&&route===prev.route)return;
     navStack.splice(navCursor+1);navStack.push(f);navCursor++;history.pushState({navCursor},'',navHash(f));showNavFrame(f);
   }
-  function jumpNav(index,fromHistory=false){if(index<0||index>=navStack.length||index===navCursor)return;snapshotNav();navCursor=index;if(!fromHistory)history.pushState({navCursor},'',navHash(frame()));showNavFrame(frame());}
+  function jumpNav(index,fromHistory=false){
+    if(index<0||index>=navStack.length||index===navCursor)return;
+    if(guidedTourIndex>=0&&!guidedTourTransitioning)closeGuidedTour({restoreFocus:false});
+    if(!guidedTourTransitioning)++sandboxTourReqId;
+    snapshotNav();navCursor=index;if(!fromHistory)history.pushState({navCursor},'',navHash(frame()));showNavFrame(frame());
+  }
   function backNav(){if(navCursor>0){if(history.state?.navCursor===navCursor)history.back();else jumpNav(navCursor-1);}}
-  function closeToStrip(){if(navCursor>0)jumpNav(0);}
-  window.addEventListener('popstate',ev=>{const index=ev.state?.navCursor;if(Number.isInteger(index)&&index>=0&&index<navStack.length)jumpNav(index,true);else closeToStrip();});
+  function closeToStrip(){
+    if(guidedTourIndex>=0&&!guidedTourTransitioning)closeGuidedTour({restoreFocus:false});
+    if(!guidedTourTransitioning)++sandboxTourReqId;
+    if(navCursor>0)jumpNav(0);
+  }
+  window.addEventListener('popstate',ev=>{
+    if(guidedTourIndex>=0&&!guidedTourTransitioning)closeGuidedTour({restoreFocus:false});
+    if(!guidedTourTransitioning)++sandboxTourReqId;
+    const index=ev.state?.navCursor;
+    if(Number.isInteger(index)&&index>=0&&index<navStack.length)jumpNav(index,true);else closeToStrip();
+  });
+  window.addEventListener('hashchange',()=>{
+    if(guidedTourIndex>=0&&!guidedTourTransitioning)closeGuidedTour({restoreFocus:false});
+    if(!guidedTourTransitioning)++sandboxTourReqId;
+  });
   history.replaceState({navCursor:0},'',navHash(frame()));
   $('btnStoryStrip').onclick=closeToStrip;$('rwBack').onclick=backNav;
   const GUIDED_TOUR_STOPS = [
@@ -5772,9 +5825,44 @@
       tip: "Hit Auto-Detect Cuts (or click the image to place lines), then click ▶ Run Split on the right to see the panels parse into the Story Strip.",
     },
   ];
-  let guidedTourIndex = -1;
-  let guidedTourRunId = 0;
+  const STUDIO_SLICE_WHY = "Before any wiki gets built, long vertical webtoon strips get split into clean panels right here in Studio. Changes here save to your local working library when you apply them.";
+  const STUDIO_SLICE_TIP = "Use Auto-Detect Cuts (or click the image to stage cut lines), then review and click Apply Split on the right when you're ready to commit them to your library.";
 
+  function isTourShowcaseMode() {
+    return window.__COMIX_SHOWCASE__ === true || !!(window.__COMIX_SHOWCASE__ && window.__COMIX_SHOWCASE__.enabled);
+  }
+  function clearTourPendingListeners() {
+    if (typeof tourImgCleanup === 'function') {
+      try { tourImgCleanup(); } catch {}
+    }
+    tourImgCleanup = null;
+  }
+  function attachTourImgListeners(img, onLoad, onError) {
+    clearTourPendingListeners();
+    if (!img) return;
+    const handleLoad = () => {
+      clearTourPendingListeners();
+      onLoad();
+    };
+    const handleError = () => {
+      clearTourPendingListeners();
+      if (onError) onError();
+    };
+    img.addEventListener('load', handleLoad, { once: true });
+    img.addEventListener('error', handleError, { once: true });
+    tourImgCleanup = () => {
+      img.removeEventListener('load', handleLoad);
+      img.removeEventListener('error', handleError);
+    };
+  }
+  function withTourTransition(fn) {
+    guidedTourTransitioning = true;
+    try {
+      return fn();
+    } finally {
+      guidedTourTransitioning = false;
+    }
+  }
   function clearTourHighlight() {
     document.querySelectorAll('.story-tour-target').forEach((el) => el.classList.remove('story-tour-target'));
   }
@@ -5784,29 +5872,55 @@
     const target = document.getElementById(selectorOrId);
     if (target) target.classList.add('story-tour-target');
   }
-  function renderTourCard(idx) {
+  function renderTourCard(idx, { tryState = null, tipOverride = null } = {}) {
     const stop = GUIDED_TOUR_STOPS[idx];
     if (!stop) return;
+    const isShowcase = isTourShowcaseMode();
     $('storyTourKicker').textContent = `Stop ${idx + 1} of ${GUIDED_TOUR_STOPS.length}`;
     const dots = $('storyTourDots');
-    dots.replaceChildren();
-    GUIDED_TOUR_STOPS.forEach((s, i) => {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'story-tour-dot' + (i === idx ? ' active' : '');
-      dot.setAttribute('role', 'tab');
-      dot.setAttribute('aria-selected', i === idx ? 'true' : 'false');
-      dot.setAttribute('aria-label', `Go to stop ${i + 1}: ${s.label}`);
-      dot.title = `${i + 1}. ${s.label}`;
-      dot.onclick = () => goToGuidedTourStop(i);
-      dots.append(dot);
+    if (dots.children.length !== GUIDED_TOUR_STOPS.length) {
+      while (dots.firstChild) dots.firstChild.remove();
+      GUIDED_TOUR_STOPS.forEach((s, i) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'story-tour-dot';
+        dot.setAttribute('aria-label', `Go to stop ${i + 1}: ${s.label}`);
+        dot.title = `${i + 1}. ${s.label}`;
+        dot.onclick = () => goToGuidedTourStop(i);
+        dots.append(dot);
+      });
+    }
+    Array.from(dots.children).forEach((dot, i) => {
+      const isCurrent = i === idx;
+      dot.classList.toggle('active', isCurrent);
+      if (isCurrent) dot.setAttribute('aria-current', 'step');
+      else dot.removeAttribute('aria-current');
     });
+    const isSliceStop = stop.id === 'slice';
     $('storyTourTitle').textContent = stop.title;
-    $('storyTourWhy').textContent = stop.why;
-    $('storyTourTip').textContent = stop.tip;
+    $('storyTourWhy').textContent = (isSliceStop && !isShowcase) ? STUDIO_SLICE_WHY : stop.why;
+    const defaultTip = (isSliceStop && !isShowcase) ? STUDIO_SLICE_TIP : stop.tip;
+    $('storyTourTip').textContent = tipOverride != null ? tipOverride : defaultTip;
     $('storyTourCard').classList.toggle('dock-left', stop.dock === 'left');
     $('storyTourPrev').disabled = idx === 0;
-    $('storyTourTry').hidden = stop.id !== 'slice';
+    const tryBtn = $('storyTourTry');
+    if (!isSliceStop || !isShowcase) {
+      tryBtn.hidden = true;
+      tryBtn.disabled = true;
+      tryBtn.textContent = '⚡ Run Auto-Detect';
+    } else {
+      tryBtn.hidden = false;
+      if (tryState === 'loading') {
+        tryBtn.disabled = true;
+        tryBtn.textContent = '⏳ Loading panel…';
+      } else if (tryState === 'disabled') {
+        tryBtn.disabled = true;
+        tryBtn.textContent = '⚡ Run Auto-Detect';
+      } else {
+        tryBtn.disabled = false;
+        tryBtn.textContent = '⚡ Run Auto-Detect';
+      }
+    }
     $('storyTourNext').textContent = idx < GUIDED_TOUR_STOPS.length - 1
       ? `Next: ${GUIDED_TOUR_STOPS[idx + 1].label} →`
       : 'Done';
@@ -5815,25 +5929,88 @@
     const targetIdx = Math.max(0, Math.min(GUIDED_TOUR_STOPS.length - 1, Number(idx) || 0));
     const stop = GUIDED_TOUR_STOPS[targetIdx];
     if (!stop) return;
+    const wasClosed = guidedTourIndex < 0;
+    if (wasClosed) {
+      guidedTourOpener = document.activeElement || null;
+    }
+    clearTourHighlight();
+    clearTourPendingListeners();
     const runId = ++guidedTourRunId;
+    ++sandboxTourReqId;
     guidedTourIndex = targetIdx;
+    guidedTourTargetKey = null;
     $('storyTourCard').hidden = false;
     $('btnHowRuns').classList.add('active');
     $('howRuns').classList.remove('open');
-    renderTourCard(targetIdx);
-    if (stop.route === 'strip') {
-      if (frame().route !== 'strip') closeToStrip();
-    } else if (stop.route === 'universe') {
-      navigateTo('universe');
-    } else if (stop.route === 'dialogue') {
-      navigateTo('dialogue');
-    } else if (stop.route === 'atlas') {
-      navigateTo('atlas');
-    } else if (stop.route === 'inspector') {
-      await startSandboxTour(() => runId === guidedTourRunId && guidedTourIndex === targetIdx);
+
+    if (stop.route === 'inspector') {
+      renderTourCard(targetIdx, { tryState: 'loading' });
+      if (wasClosed) $('storyTourNext')?.focus?.({ preventScroll: true });
+      const res = await startSandboxTour({
+        fromTour: true,
+        guardFn: () => runId === guidedTourRunId && guidedTourIndex === targetIdx,
+      });
       if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx) return;
+      if (!res || !res.ok) {
+        if (res?.cancelled) return;
+        renderTourCard(targetIdx, {
+          tryState: 'disabled',
+          tipOverride: 'No multi-panel strip is loaded right now — open any panel from the Story Strip to try slicing.',
+        });
+        return;
+      }
+      guidedTourTargetKey = res.key;
+      const markReady = () => {
+        if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx || state.lightboxKey !== res.key) return;
+        const tryBtn = $('storyTourTry');
+        if (isTourShowcaseMode() && tryBtn) {
+          tryBtn.hidden = false;
+          tryBtn.disabled = false;
+          tryBtn.textContent = '⚡ Run Auto-Detect';
+        }
+        requestAnimationFrame(() => {
+          if (runId === guidedTourRunId && guidedTourIndex === targetIdx && state.lightboxKey === res.key) {
+            applyTourHighlight(stop.navId);
+          }
+        });
+      };
+      const img = $('lbImg');
+      if (img && img.complete && img.naturalWidth > 0) {
+        markReady();
+      } else if (img) {
+        attachTourImgListeners(
+          img,
+          () => markReady(),
+          () => {
+            if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx) return;
+            const tryBtn = $('storyTourTry');
+            if (tryBtn && isTourShowcaseMode()) {
+              tryBtn.disabled = true;
+              tryBtn.textContent = '⚡ Run Auto-Detect';
+            }
+            $('storyTourTip').textContent = "Couldn't load the sample panel image — try clicking Auto-Detect Cuts on the right once it appears.";
+          }
+        );
+      } else {
+        markReady();
+      }
+      return;
     }
+
+    withTourTransition(() => {
+      if (stop.route === 'strip') {
+        if (frame().route !== 'strip') closeToStrip();
+      } else if (stop.route === 'universe') {
+        navigateTo('universe');
+      } else if (stop.route === 'dialogue') {
+        navigateTo('dialogue');
+      } else if (stop.route === 'atlas') {
+        navigateTo('atlas');
+      }
+    });
+    if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx) return;
     renderTourCard(targetIdx);
+    if (wasClosed) $('storyTourNext')?.focus?.({ preventScroll: true });
     requestAnimationFrame(() => {
       if (runId === guidedTourRunId && guidedTourIndex === targetIdx) {
         applyTourHighlight(stop.navId);
@@ -5843,32 +6020,58 @@
   function startGuidedTour(startIdx = 0) {
     return goToGuidedTourStop(startIdx);
   }
-  function closeGuidedTour() {
+  function closeGuidedTour({ restoreFocus = true } = {}) {
     ++guidedTourRunId;
+    ++sandboxTourReqId;
     guidedTourIndex = -1;
+    guidedTourTargetKey = null;
+    clearTourPendingListeners();
     clearTourHighlight();
     $('storyTourCard').hidden = true;
     $('btnHowRuns').classList.remove('active');
+    const opener = guidedTourOpener;
+    guidedTourOpener = null;
+    if (restoreFocus && opener && opener.isConnected && typeof opener.focus === 'function') {
+      opener.focus({ preventScroll: true });
+    }
   }
 
   $('btnHowRuns').onclick = () => { if (guidedTourIndex >= 0) closeGuidedTour(); else startGuidedTour(0); };
   $('btnStartTour').onclick = () => startGuidedTour(0);
-  $('storyTourClose').onclick = closeGuidedTour;
+  $('storyTourClose').onclick = () => closeGuidedTour();
   $('storyTourPrev').onclick = () => { if (guidedTourIndex > 0) goToGuidedTourStop(guidedTourIndex - 1); };
   $('storyTourNext').onclick = () => { if (guidedTourIndex < GUIDED_TOUR_STOPS.length - 1) goToGuidedTourStop(guidedTourIndex + 1); else closeGuidedTour(); };
   $('storyTourTry').onclick = () => {
+    const tryBtn = $('storyTourTry');
+    if (!isTourShowcaseMode()) return;
+    if (guidedTourIndex !== GUIDED_TOUR_STOPS.length - 1 || !tryBtn || tryBtn.disabled) return;
     const btn = $('lbDetectSplits');
     if (!btn) return;
-    const runDetect = () => {
+    const runId = guidedTourRunId;
+    const targetKey = guidedTourTargetKey;
+    if (!targetKey) return;
+    const triggerTourAutoDetect = () => {
+      if (runId !== guidedTourRunId || guidedTourIndex !== GUIDED_TOUR_STOPS.length - 1 || state.lightboxKey !== targetKey) return;
       btn.click();
       $('storyTourTip').textContent = 'Gaps are shaded in blue — drag any line to adjust, then click ▶ Run Split on the right to see the parsed panels.';
-      requestAnimationFrame(() => { if (guidedTourIndex >= 0) applyTourHighlight('lbApplySplitBtn'); });
+      requestAnimationFrame(() => {
+        if (runId === guidedTourRunId && guidedTourIndex === GUIDED_TOUR_STOPS.length - 1 && state.lightboxKey === targetKey) {
+          applyTourHighlight('lbApplySplitBtn');
+        }
+      });
     };
     const img = $('lbImg');
-    if (img && (!img.complete || !img.naturalWidth)) {
-      img.addEventListener('load', () => { if (guidedTourIndex >= 0) runDetect(); }, { once: true });
-    } else {
-      runDetect();
+    if (img && img.complete && img.naturalWidth > 0 && state.lightboxKey === targetKey) {
+      triggerTourAutoDetect();
+    } else if (img) {
+      attachTourImgListeners(
+        img,
+        () => triggerTourAutoDetect(),
+        () => {
+          if (runId !== guidedTourRunId || guidedTourIndex !== GUIDED_TOUR_STOPS.length - 1) return;
+          $('storyTourTip').textContent = "Couldn't load the sample panel image — try clicking Auto-Detect Cuts on the right once it appears.";
+        }
+      );
     }
   };
   $('btnDismissHow').onclick=()=>{$('howRuns').classList.remove('open');window.__comixTourDismissed=true;};
@@ -5876,14 +6079,43 @@
   $('btnTopLibrary').onclick=()=>{if(!showcase)$('btnOpenLibrary').click();};
   $('btnStripClear').onclick=clearAllFilters;
   document.querySelectorAll('[data-quick]').forEach(btn=>btn.onclick=()=>{const k=btn.dataset.quick;state.includeTags.clear();state.filter=['dialogue','characters','objects'].includes(k)?'quick_'+k:k;renderAll();document.querySelectorAll('[data-quick]').forEach(b=>b.classList.toggle('active',b===btn));});
-  async function startSandboxTour(guardFn){let key=null;try{const res=await fetch('/api/manifest');if(res.ok)key=(await res.json()).tour_example_key;}catch{}if(guardFn&&!guardFn())return;const items=getActiveList(),candidate=items.find(it=>it.key===key)||items.filter(it=>it.chapter==='ch001').sort((a,b)=>(b.height_px||0)-(a.height_px||0))[0]||items[0];if(!candidate)return;navigateTo('inspector',{panelKey:candidate.key,activeTab:'edit'});if($('lbBackdrop')?.classList.contains('open'))setLbTab('edit');if(showcase){armSandboxTool('cut',true);}}
-  $('btnTrySlice').onclick=()=>startSandboxTour();
+  async function startSandboxTour(opts = {}) {
+    const isFn = typeof opts === 'function';
+    const guardFn = isFn ? opts : opts?.guardFn;
+    const fromTour = !isFn && Boolean(opts?.fromTour);
+    const reqId = ++sandboxTourReqId;
+    let key = null;
+    try {
+      const res = await fetch('/api/manifest');
+      if (res.ok) key = (await res.json()).tour_example_key;
+    } catch {}
+    if (reqId !== sandboxTourReqId || (guardFn && !guardFn())) {
+      return { ok: false, cancelled: true };
+    }
+    const items = getActiveList();
+    const target = items.find((it) => it.key === key)
+      || items.filter((it) => it.chapter === 'ch001').sort((a, b) => (b.height_px || 0) - (a.height_px || 0))[0]
+      || items[0];
+    if (!target) return { ok: false, reason: 'no-panel' };
+    const openTarget = () => {
+      navigateTo('inspector', { panelKey: target.key, activeTab: 'edit' });
+      if ($('lbBackdrop')?.classList.contains('open')) setLbTab('edit');
+      if (isTourShowcaseMode()) armSandboxTool('cut', true);
+    };
+    if (fromTour) withTourTransition(openTarget);
+    else openTarget();
+    return { ok: true, key: target.key };
+  }
+  $('btnTrySlice').onclick = () => {
+    if (guidedTourIndex >= 0) closeGuidedTour({ restoreFocus: false });
+    startSandboxTour();
+  };
 
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && (activeCutlineCancel || sandboxDrag || ugEngine?.dragNode || ugEngine?.panning)) { e.preventDefault(); cancelSandboxPointerState(); ugEngine && (ugEngine.dragNode = null, ugEngine.panning = false); return; }
     if (e.key === 'Escape' && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) { e.preventDefault(); document.activeElement.blur(); return; }
     if (e.key === 'Escape' && guidedTourIndex >= 0) { e.preventDefault(); closeGuidedTour(); return; }
-    if (e.key === 'Escape' && (sandboxDrag || ugEngine?.dragNode || ugEngine?.panning)) { e.preventDefault();cancelSandboxPointerState();ugEngine&&(ugEngine.dragNode=null,ugEngine.panning=false);return; }
     if (e.key === 'Escape' && (sandboxTool || state.splitArmed || state.isolateArmed)) {e.preventDefault();sandboxTool='';setSplitArmed(false);setIsolateArmed(false);$('lbImgStage').classList.remove('isolate-armed');if($('sandboxOverlay'))$('sandboxOverlay').style.display='none';return;}
     if (e.key === 'Escape' && document.querySelector('.more-filters[open],.ug-view-menu[open],.seek-details[open]')) {e.preventDefault();document.querySelectorAll('.more-filters[open],.ug-view-menu[open],.seek-details[open]').forEach(d=>d.open=false);return;}
     if (e.key === 'Escape' && document.querySelector('.more-pop.open,.fts-pop.open')) {e.preventDefault();document.querySelectorAll('.more-pop.open,.fts-pop.open').forEach(el=>el.classList.remove('open'));return;}

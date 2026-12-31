@@ -1667,6 +1667,8 @@ button.pipeline-step:hover { border-color: #38bdf8; background: #16334b; }
   bottom: 20px;
   z-index: 2600;
   width: min(410px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   background: rgba(15, 23, 42, 0.96);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(56, 189, 248, 0.45);
@@ -1700,22 +1702,37 @@ button.pipeline-step:hover { border-color: #38bdf8; background: #16334b; }
 .story-tour-dots {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
 }
 .story-tour-dot {
-  width: 7px;
-  height: 7px;
+  position: relative;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.42);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+}
+.story-tour-dot::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.42);
   transition: width 0.18s ease, background-color 0.18s ease;
 }
-.story-tour-dot:hover { background: rgba(125, 211, 252, 0.78); }
-.story-tour-dot.active {
+.story-tour-dot:hover::after { background: rgba(125, 211, 252, 0.78); }
+.story-tour-dot.active::after {
   width: 18px;
   background: #38bdf8;
+}
+.story-tour-dot:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
 }
 .story-tour-close {
   padding: 3px 7px;
@@ -1755,6 +1772,7 @@ button.pipeline-step:hover { border-color: #38bdf8; background: #16334b; }
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .story-tour-target {
   outline: 2px solid #38bdf8 !important;
