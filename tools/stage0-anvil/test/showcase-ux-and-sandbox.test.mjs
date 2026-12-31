@@ -32,15 +32,71 @@ test('read-only adapter serves manifest and never falls back to first entity for
 test('showcase Edit remains available and persistent backend actions are selectively hidden',async()=>{
   const css=await source('studio.css'), hide=css.match(/body\.showcase-mode :is\(([^)]*)\)\s*\{\s*display:\s*none\s*!important/);
   assert.ok(hide);assert.doesNotMatch(hide[1],/#lbPaneEdit|\[data-lb-tab=edit\]/);
-  for(const id of ['#lbApplySplitBtn','#lbCascadeSplit','#lbUndoSplit','#lbRotCCW','#lbAutoIsolate','#lbMergeNext','#lbPaneQueue'])assert.ok(hide[1].includes(id));
+  for(const id of ['#lbApplySplitBtn','#lbUndoSplit'])assert.equal(hide[1].includes(id),false,`${id} must not be hidden in showcase mode`);
+  for(const id of ['#lbCascadeSplit','#lbRotCCW','#lbAutoIsolate','#lbMergeNext','#lbPaneQueue'])assert.ok(hide[1].includes(id),`${id} must stay hidden in showcase mode`);
 });
 test('Strip subbar owns unique layout controls, tour and browser sandbox',async()=>{
   const html=await source('story-lineup.html');const bar=html.match(/<div class="strip-subbar"[\s\S]*?<div class="workspace">/)[0];
   for(const id of ['layH','layV','layG','stripVisibleCount','btnTallToggle','zoomRange'])assert.match(bar,new RegExp('id="'+id+'"'));
   const drawer=html.slice(html.indexOf('id="actionsDrawer"'),html.indexOf('<!-- Single unified panel action surface'));
   for(const id of ['layH','layV','layG'])assert.doesNotMatch(drawer,new RegExp('id="'+id+'"'));
-  for(const token of ['How it runs','Webtoon URL → split into panels','Try Slicing a Panel','Local sandbox · Resets on refresh','sandboxUndo','sandboxRedo','sandboxReset','sandboxAddCut','sandboxSplitPreview','sandboxCutouts','publishedCutouts'])assert.ok(html.includes(token),token);
+  for(const token of ['How it runs','Webtoon URL → split into panels','Try Slicing a Panel','Sandbox · resets on refresh','sandboxUndo','sandboxRedo','sandboxReset','sandboxAddCut','sandboxSplitPreview','sandboxCutouts','publishedCutouts','sandboxModeSwitch','sandboxModeSlice','sandboxModeBox','sandboxSplitResult','sandboxViewInStrip','runSandboxSplit','rejoinSandboxSplit','detectBrowserCutLines'])assert.ok(html.includes(token),token);
   assert.match(html,/const sandboxDrafts = new Map\(\)/);assert.match(html,/function navigateTo\(route/);assert.match(html,/history\.pushState/);
+});
+test('detectBrowserCutLines finds white and dark starry gutters and returns 0 cuts on continuous art',async()=>{
+  const html=await source('story-lineup.html');
+  const fnMatch=html.match(/function detectBrowserCutLines\(pixels,\s*w,\s*h,\s*naturalH\)\s*\{[\s\S]*?\n  \}/);
+  assert.ok(fnMatch,'detectBrowserCutLines helper exists');
+  const detectBrowserCutLines=vm.runInNewContext('('+fnMatch[0]+')');
+
+  const w=64, h=600, naturalH=3000;
+  const setPx=(buf,x,y,r,g,b)=>{const k=(y*w+x)*4;buf[k]=r;buf[k+1]=g;buf[k+2]=b;buf[k+3]=255;};
+  const fillArt=(buf,y0,y1,x0=0,x1=w)=>{
+    for(let y=y0;y<y1;y++){
+      for(let x=x0;x<x1;x++){
+        const hi=((x>>2)+(y>>2))%2===0;
+        setPx(buf,x,y,hi?230:28,hi?70:195,hi?45:225);
+      }
+    }
+  };
+  const fillSolid=(buf,y0,y1,r,g,b,x0=0,x1=w)=>{
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)setPx(buf,x,y,r,g,b);
+  };
+
+  // (a) White-gutter 3-panel strip
+  const whiteBuf=new Uint8ClampedArray(w*h*4);
+  fillArt(whiteBuf,0,170);
+  fillSolid(whiteBuf,170,210,255,255,255);
+  fillArt(whiteBuf,210,380);
+  fillSolid(whiteBuf,380,420,255,255,255);
+  fillArt(whiteBuf,420,600);
+  const whiteCuts=detectBrowserCutLines(whiteBuf,w,h,naturalH);
+  assert.equal(whiteCuts.length,2,'white-gutter strip should find 2 cuts');
+  assert.ok(Math.abs(whiteCuts[0].y-950)<=25,`first white cut near 950, got ${whiteCuts[0].y}`);
+  assert.ok(Math.abs(whiteCuts[1].y-2000)<=25,`second white cut near 2000, got ${whiteCuts[1].y}`);
+
+  // (b) Dark starry-gutter 3-panel strip (outer border [40,29,87] + sparse bright stars in gutters)
+  const starryBuf=new Uint8ClampedArray(w*h*4);
+  fillSolid(starryBuf,0,h,40,29,87);
+  fillArt(starryBuf,0,170,8,w-8);
+  fillArt(starryBuf,210,380,8,w-8);
+  fillArt(starryBuf,420,600,8,w-8);
+  for(const [sx,sy] of [[18,176],[46,184],[28,198],[50,204],[22,386],[42,395],[31,406],[48,413]]){
+    setPx(starryBuf,sx,sy,248,244,255);
+  }
+  const starryCuts=detectBrowserCutLines(starryBuf,w,h,naturalH);
+  assert.equal(starryCuts.length,2,'dark starry-gutter strip should find 2 cuts');
+  assert.ok(Math.abs(starryCuts[0].y-950)<=35,`first starry cut near 950, got ${starryCuts[0].y}`);
+  assert.ok(Math.abs(starryCuts[1].y-2000)<=35,`second starry cut near 2000, got ${starryCuts[1].y}`);
+  for(const c of starryCuts){
+    assert.ok(c.bandStart<c.y&&c.y<c.bandEnd,`cut y=${c.y} should lie strictly inside [${c.bandStart}, ${c.bandEnd}]`);
+  }
+
+  // (c) Single continuous artwork panel (no gaps)
+  const contBuf=new Uint8ClampedArray(w*h*4);
+  fillArt(contBuf,0,h);
+  const contCuts=detectBrowserCutLines(contBuf,w,h,naturalH);
+  assert.equal(contCuts.length,0,'continuous artwork should return 0 cuts');
 });
 test('Dialogue Wiki People KPI uses People-only named/unresolved counts, never all-entity graph_summary totals',async()=>{
   const html=await source('story-lineup.html');

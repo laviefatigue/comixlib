@@ -417,33 +417,70 @@
       </div>
 
       <!-- TAB 1: EDIT (Grouped cleanly by what each series of actions does) -->
-      <div class="tab-panel active" id="lbPaneEdit"><div class="sandbox-banner showcase-only"><strong>Local sandbox · Resets on refresh</strong><span>Original panels stay unchanged.</span><button class="btn" id="sandboxUndo">Undo</button><button class="btn" id="sandboxRedo">Redo</button><button class="btn" id="sandboxReset">Reset panel</button></div>
-        <div class="lb-section" id="lbSplitSection">
-          <label class="studio-only">Split Combined Panel</label><label class="showcase-only showcase-heading">Live Split Preview</label>
-          <div class="lb-group-desc showcase-only">Place or drag cut lines to preview individual slices. Your original panel stays unchanged.</div>
-          <div class="lb-group-desc studio-only">Stage cut lines automatically or manually, review &amp; drag them on the image, then click <strong>Apply Split</strong>.</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-            <button class="tag-btn t-edit" id="lbDetectSplits" title="Scan for horizontal gutters and place editable cut lines on screen for review">⚡ Auto-Detect Cuts</button>
-            <button class="tag-btn t-edit" id="lbArmSplit" title="Click on the image to place or add a manual cut line">✂ Place Cut Line</button>
-            <button class="tag-btn t-skip" id="lbUndoSplit" style="display:none;" title="Rejoin split pieces back into the original panel">↺ Undo Split</button>
+      <div class="tab-panel active" id="lbPaneEdit">
+        <div class="sandbox-banner showcase-only">
+          <span class="sandbox-banner-txt">Sandbox · resets on refresh</span>
+          <div class="sandbox-banner-btns">
+            <button type="button" class="btn" id="sandboxUndo" title="Undo sandbox change">Undo</button>
+            <button type="button" class="btn" id="sandboxRedo" title="Redo sandbox change">Redo</button>
+            <button type="button" class="btn" id="sandboxReset" title="Reset panel sandbox">Reset</button>
           </div>
-          <div class="sandbox-numeric showcase-only"><label for="sandboxCutY">Numeric Y (px)</label><input type="number" min="0" id="sandboxCutY" /><button class="btn" id="sandboxAddCut">Add</button></div><div id="sandboxScanNotice" class="hint-inline showcase-only"></div><div id="sandboxSplitPreview" class="sandbox-slices showcase-only"></div><div class="hint-inline" id="lbSplitHint" style="display:none;color:#7dd3fc;">Crosshair active — click on the image to drop a cut line (Esc when done).</div>
+        </div>
+        <div class="sandbox-mode-switch showcase-only" id="sandboxModeSwitch" role="tablist" aria-label="Sandbox edit mode">
+          <button type="button" class="active" id="sandboxModeSlice" data-sb-mode="slice" role="tab" aria-selected="true">✂ Slice Panel</button>
+          <button type="button" id="sandboxModeBox" data-sb-mode="box" role="tab" aria-selected="false">✦ Box Cutout</button>
+        </div>
 
-          <!-- Unified Staged Cut Review & Apply Card (works identically for Auto & Manual cuts) -->
-          <div class="split-review-box" id="lbSplitReviewBox">
-            <div class="split-review-head">
-              <span id="lbSplitReviewTitle">Staged Split · 1 cut → 2 panels</span>
-              <span class="pill-tag blue" id="lbSplitSourcePill">Auto</span>
+        <div class="lb-section" id="lbSplitSection">
+          <label class="studio-only">Split Combined Panel</label>
+          <div id="sandboxSplitControls">
+            <div class="lb-group-desc showcase-only">Auto-detect panel gaps or click the image to place cut lines, then run the split.</div>
+            <div class="lb-group-desc studio-only">Stage cut lines automatically or manually, review &amp; drag them on the image, then click <strong>Apply Split</strong>.</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;" id="lbSplitPrimaryBtns">
+              <button class="tag-btn t-edit" id="lbDetectSplits" title="Scan for horizontal gutters and place editable cut lines on screen for review">⚡ Auto-Detect Cuts</button>
+              <button class="tag-btn t-edit" id="lbArmSplit" title="Click on the image to place or add a manual cut line">✂ Place Cut Line</button>
+              <button class="tag-btn t-skip" id="lbUndoSplit" style="display:none;" title="Rejoin split pieces back into the original panel">↺ Undo Split</button>
             </div>
-            <div class="split-cut-chips" id="lbSplitCutChips"></div>
-            <div class="hint-inline">Drag any cut line on the image to adjust.</div>
-            <label class="studio-only" style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-weight:500;color:#cbd5e1;cursor:pointer;font-size:11px;">
-              <input type="checkbox" id="lbCascadeSplit" checked style="accent-color:#38bdf8;width:14px;height:14px;flex:0 0 auto;margin:0;" />
-              <span>Inherit scene context &amp; rebuild wikis after split</span>
-            </label>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button class="btn primary" id="lbApplySplitBtn" style="flex:1;justify-content:center;">✂ Apply Split</button>
-              <button class="btn" id="lbClearSplitsBtn">Clear</button>
+            <details class="sandbox-advanced showcase-only" id="sandboxCutAdvanced">
+              <summary>Enter exact Y (px)</summary>
+              <div class="sandbox-numeric">
+                <label for="sandboxCutY">Y (px)</label>
+                <input type="number" min="0" id="sandboxCutY" placeholder="px" />
+                <button type="button" class="btn" id="sandboxAddCut">Add</button>
+              </div>
+            </details>
+            <div id="sandboxScanNotice" class="hint-inline showcase-only"></div>
+            <div class="hint-inline" id="lbSplitHint" style="display:none;color:#7dd3fc;">Crosshair active — click on the image to drop a cut line (Esc when done).</div>
+
+            <!-- Unified Staged Cut Review & Apply Card (works identically for Auto & Manual cuts) -->
+            <div class="split-review-box" id="lbSplitReviewBox">
+              <div class="split-review-head">
+                <span id="lbSplitReviewTitle">Staged Split · 1 cut → 2 panels</span>
+                <span class="pill-tag blue" id="lbSplitSourcePill">Auto</span>
+              </div>
+              <div class="split-cut-chips" id="lbSplitCutChips"></div>
+              <div id="sandboxSplitPreview" class="sandbox-slices showcase-only"></div>
+              <div class="hint-inline">Drag any line on the image to adjust.</div>
+              <label class="studio-only" style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-weight:500;color:#cbd5e1;cursor:pointer;font-size:11px;">
+                <input type="checkbox" id="lbCascadeSplit" checked style="accent-color:#38bdf8;width:14px;height:14px;flex:0 0 auto;margin:0;" />
+                <span>Inherit scene context &amp; rebuild wikis after split</span>
+              </label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button class="btn primary" id="lbApplySplitBtn" style="flex:1;justify-content:center;">✂ Apply Split</button>
+                <button class="btn" id="lbClearSplitsBtn">Clear</button>
+              </div>
+              <div class="sandbox-caption showcase-only">Parses into separate panels in the Story Strip for this session (won't save on refresh).</div>
+            </div>
+          </div>
+
+          <!-- Session Split Result Card (Showcase mode when viewing parsed child panels) -->
+          <div class="sandbox-split-result" id="sandboxSplitResult" hidden>
+            <div class="sandbox-split-result-head">
+              <strong id="sandboxSplitResultTitle">✓ Parsed into 0 panels · session preview</strong>
+            </div>
+            <div class="sandbox-split-list" id="sandboxSplitResultList"></div>
+            <div class="sandbox-split-footer" id="sandboxSplitFooter">
+              <button type="button" class="btn primary" id="sandboxViewInStrip" style="flex:1;justify-content:center;">View in Story Strip →</button>
             </div>
           </div>
         </div>
@@ -461,9 +498,10 @@
 
         <div class="lb-section" id="lbTraceSection">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <label class="studio-only" style="margin:0;">Object Trace &amp; Isolate</label><label class="showcase-only showcase-heading">Draw a Box · PNG cutout</label>
+            <label class="studio-only" style="margin:0;">Object Trace &amp; Isolate</label>
             <span class="pill-tag blue studio-only" id="lbTraceCountBadge" style="font-size:9px;">VP8L + SVG</span>
           </div>
+          <div class="lb-group-desc showcase-only">Drag a box on the image to crop out a character or object as a PNG.</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button class="tag-btn t-edit" id="lbArmIsolate" title="Drag a box on the image to isolate an object as Lossless WebP + SVG contour">✦ Draw Box</button>
             <button class="tag-btn t-edit" id="lbAutoIsolate" title="Automatically trace &amp; isolate the primary subject">⚡ Auto-Isolate</button>
@@ -471,10 +509,21 @@
           </div>
           <input class="studio-only" id="lbTraceLabel" type="text" placeholder="Optional label (e.g. Sword, Ghislain, Emblem)" style="width:100%;padding:5px 8px;border-radius:6px;background:#0b101a;border:1px solid var(--border);color:#e2e8f0;font-size:11px;" />
           <div class="hint-inline studio-only" id="lbIsolateHint" style="display:none;color:#7dd3fc;">Drag a rectangle on the image to isolate the object (Esc to cancel).</div>
-          <div class="trace-layer-list studio-only" id="lbTraceLayerList"></div><div class="sandbox-numeric showcase-only"><label>Box X/Y/W/H px <input type="number" id="sandboxX" min="0" placeholder="X" /></label><input type="number" id="sandboxY" min="0" placeholder="Y" /><input type="number" id="sandboxW" min="1" placeholder="W" /><input type="number" id="sandboxH" min="1" placeholder="H" /><button class="btn" id="sandboxAddBox">Add box</button></div><section class="sandbox-tray showcase-only"><strong>Your cutouts</strong><div id="sandboxCutouts"></div></section>
+          <div class="trace-layer-list studio-only" id="lbTraceLayerList"></div>
+          <details class="sandbox-advanced showcase-only" id="sandboxBoxAdvanced">
+            <summary>Enter exact box (X/Y/W/H)</summary>
+            <div class="sandbox-numeric">
+              <label>X <input type="number" id="sandboxX" min="0" placeholder="X" /></label>
+              <label>Y <input type="number" id="sandboxY" min="0" placeholder="Y" /></label>
+              <label>W <input type="number" id="sandboxW" min="1" placeholder="W" /></label>
+              <label>H <input type="number" id="sandboxH" min="1" placeholder="H" /></label>
+              <button type="button" class="btn" id="sandboxAddBox">Add box</button>
+            </div>
+          </details>
+          <section class="sandbox-tray showcase-only"><strong>Your cutouts</strong><div id="sandboxCutouts"></div></section>
         </div>
 
-        <div class="lb-section">
+        <div class="lb-section studio-only">
           <label>Chapter Position</label>
           <div class="lb-group-desc">Reorder, merge with the next panel, or exclude promo/credits from the story.</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -2343,6 +2392,7 @@
         badges.push('<span class="badge b-mark" title="Needs Cuts or geometry check before Wiki">✂ Needs Cuts</span>');
       }
     }
+    if (item.sandbox_split) badges.push('<span class="badge b-sandbox-split" title="Parsed in this session — resets on refresh">✂ Session Split</span>');
     if (item.is_non_story) badges.push('<span class="badge b-skip">Non-Story</span>');
     const scPeople = (item.scene?.people || []).map((x) => x.name).filter(Boolean);
     const scObjs = (item.scene?.objects || []).map((x) => x.name).filter(Boolean);
@@ -3119,13 +3169,13 @@
     const armBtn = $('lbArmSplit');
     if (armBtn) {
       armBtn.classList.toggle('active-pill', armed);
-      armBtn.textContent = armed ? '✓ Placing Cut (Click Image)' : '✂ Place Cut Line';
+      armBtn.textContent = armed ? (showcase ? '✓ Click Image to Cut' : '✓ Placing Cut (Click Image)') : '✂ Place Cut Line';
     }
   }
 
   function clearStagedCuts() {
     state.stagedCuts = { key: state.lightboxKey, lines: [] };
-    $('lbImgStage')?.querySelectorAll('.staged-cut-line').forEach((el) => el.remove());
+    $('lbImgStage')?.querySelectorAll('.staged-cut-line,.staged-gutter-band').forEach((el) => el.remove());
     $('lbSplitReviewBox')?.classList.remove('open');
   }
 
@@ -3158,6 +3208,8 @@
     if (existing) {
       existing.y = clamped;
       existing.source = opts.source || 'manual';
+      existing.bandStart = opts.bandStart ?? null;
+      existing.bandEnd = opts.bandEnd ?? null;
       existing.note = opts.note || `Manual cut @ y=${clamped}px`;
     } else {
       state.stagedCuts.lines.push({
@@ -3165,6 +3217,8 @@
         y: clamped,
         source: opts.source || 'manual',
         childRole: opts.childRole || 'art',
+        bandStart: opts.bandStart ?? null,
+        bandEnd: opts.bandEnd ?? null,
         note: opts.note || `Manual cut @ y=${clamped}px`,
       });
     }
@@ -3176,7 +3230,7 @@
     const stage = $('lbImgStage');
     const reviewBox = $('lbSplitReviewBox');
     if (!stage || !reviewBox) return;
-    stage.querySelectorAll('.staged-cut-line').forEach((el) => el.remove());
+    stage.querySelectorAll('.staged-cut-line,.staged-gutter-band').forEach((el) => el.remove());
 
     const item = findItemByKey(state.lightboxKey);
     if (!item || state.stagedCuts.key !== item.key || !state.stagedCuts.lines.length) {
@@ -3189,14 +3243,23 @@
     const lines = [...state.stagedCuts.lines].sort((a, b) => a.y - b.y);
     state.stagedCuts.lines = lines;
 
-    // 1. Render interactive draggable cut lines directly onto the image stage
+    // 1. Render interactive draggable cut lines (and subtle auto gutter alignment bands) onto the image stage
+    const imgRect = $('lbImg').getBoundingClientRect(), stageRect = stage.getBoundingClientRect();
     let previousScreenY = -Infinity, labelLane = 0;
     for (const [index, ln] of lines.entries()) {
+      if (ln.bandStart != null && ln.bandEnd != null && ln.bandEnd > ln.bandStart && imgRect.height > 0) {
+        const bandEl = document.createElement('div');
+        bandEl.className = 'staged-gutter-band';
+        bandEl.style.left = (imgRect.left - stageRect.left) + 'px';
+        bandEl.style.width = imgRect.width + 'px';
+        bandEl.style.top = (imgRect.top - stageRect.top + (ln.bandStart / totalH) * imgRect.height) + 'px';
+        bandEl.style.height = Math.max(2, ((ln.bandEnd - ln.bandStart) / totalH) * imgRect.height) + 'px';
+        stage.appendChild(bandEl);
+      }
       const el = document.createElement('div');
       const isTrans = ln.childRole === 'transition_beat';
       const isManual = ln.source === 'manual';
       el.className = 'staged-cut-line' + (isTrans ? ' trans' : (isManual ? ' manual' : ''));
-      const imgRect=$('lbImg').getBoundingClientRect(),stageRect=stage.getBoundingClientRect();
       const screenY = imgRect.top-stageRect.top+(ln.y/totalH)*imgRect.height;
       el.style.top = screenY+'px';
       labelLane = screenY - previousScreenY < 28 ? 1 - labelLane : 0;
@@ -3238,6 +3301,8 @@
           didChange = true;
           ln.y = pxY;
           ln.source = 'manual';
+          ln.bandStart = null;
+          ln.bandEnd = null;
           ln.note = `Adjusted cut @ y=${pxY}px`;
           el.classList.add('manual');
           el.style.top = (img.getBoundingClientRect().top-stage.getBoundingClientRect().top+(pxY/totalH)*img.getBoundingClientRect().height)+'px';
@@ -3256,13 +3321,15 @@
         el.addEventListener('pointerup', onUp, {once:true});
       });
       el.addEventListener('click', (ev) => ev.stopPropagation());
-      el.tabIndex = 0; el.addEventListener('keydown', ev => { if (!showcase) return; if (ev.key === 'Delete') { snapshotSandbox(); state.stagedCuts.lines = state.stagedCuts.lines.filter(x => x.id !== ln.id); renderStagedCuts(); saveSandbox(); renderSandboxPreview(); } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); const margin = Math.min(20, Math.floor((totalH - 1) / 2)); const next = Math.max(margin, Math.min(totalH - margin, ln.y + (ev.key === 'ArrowDown' ? 1 : -1) * (ev.shiftKey ? 10 : 1))); if (next === ln.y) return; snapshotSandbox(); ln.y = next; renderStagedCuts(); stage.querySelector('[data-cut-id="' + ln.id + '"]')?.focus(); saveSandbox(); renderSandboxPreview(); } });
+      el.tabIndex = 0; el.addEventListener('keydown', ev => { if (!showcase) return; if (ev.key === 'Delete') { snapshotSandbox(); state.stagedCuts.lines = state.stagedCuts.lines.filter(x => x.id !== ln.id); renderStagedCuts(); saveSandbox(); renderSandboxPreview(); } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); const margin = Math.min(20, Math.floor((totalH - 1) / 2)); const next = Math.max(margin, Math.min(totalH - margin, ln.y + (ev.key === 'ArrowDown' ? 1 : -1) * (ev.shiftKey ? 10 : 1))); if (next === ln.y) return; snapshotSandbox(); ln.y = next; ln.source = 'manual'; ln.bandStart = null; ln.bandEnd = null; renderStagedCuts(); stage.querySelector('[data-cut-id="' + ln.id + '"]')?.focus(); saveSandbox(); renderSandboxPreview(); } });
       stage.appendChild(el);
     }
 
     // 2. Render unified Cut Review & Apply Card in sidebar
     const partCount = lines.length + 1;
-    $('lbSplitReviewTitle').textContent = `Staged Split · ${lines.length} cut${lines.length === 1 ? '' : 's'} → ${partCount} panels`;
+    $('lbSplitReviewTitle').textContent = showcase
+      ? `${lines.length} cut${lines.length === 1 ? '' : 's'} → ${partCount} panels`
+      : `Staged Split · ${lines.length} cut${lines.length === 1 ? '' : 's'} → ${partCount} panels`;
     const hasAuto = lines.some((l) => l.source === 'auto');
     const hasManual = lines.some((l) => l.source === 'manual');
     const srcPill = $('lbSplitSourcePill');
@@ -3294,7 +3361,7 @@
     }
 
     const applyBtn = $('lbApplySplitBtn');
-    if (applyBtn) applyBtn.textContent = `✂ Apply Split (${partCount} panels)`;
+    if (applyBtn) applyBtn.textContent = showcase ? `▶ Run Split (${partCount} panels)` : `✂ Apply Split (${partCount} panels)`;
     reviewBox.classList.add('open'); if (showcase) renderSandboxPreview();
 
     if (scrollToFirst && lines.length) {
@@ -3529,7 +3596,7 @@
     pane.classList.toggle('fit-view', zoom.dataset.mode === 'fit');
     [...zoom.children].forEach((btn, i) => {
       btn.classList.toggle('active', (i === 0) === (zoom.dataset.mode === 'fit'));
-      btn.onclick = () => { zoom.dataset.mode = i ? 'full' : 'fit'; pane.classList.toggle('fit-view', !i); btn.parentElement.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', i === j)); };
+      btn.onclick = () => { zoom.dataset.mode = i ? 'full' : 'fit'; pane.classList.toggle('fit-view', !i); btn.parentElement.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', i === j)); requestAnimationFrame(() => { renderStagedCuts(); if (highlightBBox) showSourceHighlight(highlightBBox); }); };
     });
     const compare = $('lbCompare');
     const original = item.orig_image_url || item.orig_url;
@@ -3550,7 +3617,7 @@
     $('lbScrubWm').style.display = item.has_watermark ? 'inline-flex' : 'none';
     $('lbScrubWm').disabled = false;
     $('lbScrubWm').title = 'Clean detected corner watermark on working copy';
-    $('lbUndoSplit').style.display = item.split_parent_key ? 'inline-flex' : 'none';
+    $('lbUndoSplit').style.display = (showcase ? Boolean(item.sandbox_split && sandboxSplits.has(item.split_parent_key)) : Boolean(item.split_parent_key)) ? 'inline-flex' : 'none';
     const appDraftBtn = $('lbApproveSceneDraft');
     if (appDraftBtn) {
       const isDraft = Boolean(item.scene && (item.scene.qa_status === 'inherited_draft' || (item.cleanup_marks || []).includes('needs_scene_scan')) && (item.scene.objective_action || '').trim());
@@ -3641,13 +3708,14 @@
       const cls = lbAlert.kind === 'flag' ? 'b-mark' : lbAlert.kind === 'dialogue' ? 'b-ocr' : 'b-wm';
       badges.innerHTML += `<span class="badge ${cls}">${escHtml(lbl)}</span>`;
     }
+    if (item.sandbox_split) badges.innerHTML += '<span class="badge b-sandbox-split" title="Parsed in this session — resets on refresh">✂ Session Split</span>';
     if (item.is_non_story) badges.innerHTML += '<span class="badge b-skip">Non-Story</span>';
 
     renderLightboxScene(item);
     renderLightboxDialogue(item);
     renderLightboxQueue(item);
     renderStagedCuts();
-    if (showcase) { renderSandboxPreview(); renderSandboxTray(); } renderPublishedCutouts(item);
+    if (showcase) { renderSandboxSplitResult(item); renderSandboxPreview(); renderSandboxTray(); } renderPublishedCutouts(item);
     syncLightboxBusyLock();
   }
 
@@ -4027,9 +4095,187 @@
 
   // Showcase edits are ephemeral image-space geometry; no request or browser storage is used.
   const sandboxDrafts = new Map();
+  const sandboxSplits = new Map();
   const sandboxKey = key => (state.activeSeries || state.catalog?.series || 'showcase') + ':' + key;
   const cloneDraft = draft => structuredClone({ lines: draft.lines || [], boxes: draft.boxes || [] });
-  let sandboxTool = '', sandboxDrag = null, sandboxPreviewFrame = 0, highlightBBox = null;
+  let sandboxMode = 'slice', sandboxTool = '', sandboxDrag = null, sandboxPreviewFrame = 0, highlightBBox = null;
+
+  function detectBrowserCutLines(pixels, w, h, naturalH) {
+    if (!pixels || w < 2 || h < 8 || !naturalH) return [];
+    const scaleY = naturalH / h;
+
+    // Sample outer left 8px and right 8px columns across the image for median border/canvas RGB
+    const borderCols = Math.max(1, Math.min(8, Math.floor(w / 4)));
+    const rHist = new Uint32Array(256), gHist = new Uint32Array(256), bHist = new Uint32Array(256);
+    let borderCount = 0;
+    for (let y = 0; y < h; y++) {
+      const rowOff = y * w * 4;
+      for (let x = 0; x < borderCols; x++) {
+        const k1 = rowOff + x * 4;
+        rHist[pixels[k1]]++; gHist[pixels[k1 + 1]]++; bHist[pixels[k1 + 2]]++;
+        const k2 = rowOff + (w - 1 - x) * 4;
+        rHist[pixels[k2]]++; gHist[pixels[k2 + 1]]++; bHist[pixels[k2 + 2]]++;
+        borderCount += 2;
+      }
+    }
+    const histMedian = (hist, total) => {
+      const mid = (total + 1) / 2;
+      let acc = 0;
+      for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= mid) return v; }
+      return 0;
+    };
+    const borderR = histMedian(rHist, borderCount);
+    const borderG = histMedian(gHist, borderCount);
+    const borderB = histMedian(bHist, borderCount);
+
+    const rowMean = new Float32Array(h);
+    const rowStd = new Float32Array(h);
+    const rowGrad = new Float32Array(h);
+    const artFrac = new Float32Array(h);
+    const edgeFrac = new Float32Array(h);
+
+    for (let y = 0; y < h; y++) {
+      let sumR = 0, sumG = 0, sumB = 0;
+      let sqR = 0, sqG = 0, sqB = 0;
+      let gradSum = 0, artCnt = 0, edgeCnt = 0;
+      const rowOff = y * w * 4;
+      const prevOff = (y - 1) * w * 4;
+      for (let x = 0; x < w; x++) {
+        const k = rowOff + x * 4;
+        const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2];
+        sumR += r; sumG += g; sumB += b;
+        sqR += r * r; sqG += g * g; sqB += b * b;
+        if ((Math.abs(r - borderR) + Math.abs(g - borderG) + Math.abs(b - borderB)) / 3 > 28) artCnt++;
+        if (x > 0) {
+          const kp = k - 4;
+          if ((Math.abs(r - pixels[kp]) + Math.abs(g - pixels[kp + 1]) + Math.abs(b - pixels[kp + 2])) / 3 > 18) edgeCnt++;
+        }
+        if (y > 0) {
+          const pu = prevOff + x * 4;
+          gradSum += (Math.abs(r - pixels[pu]) + Math.abs(g - pixels[pu + 1]) + Math.abs(b - pixels[pu + 2])) / 3;
+        }
+      }
+      const mR = sumR / w, mG = sumG / w, mB = sumB / w;
+      rowMean[y] = (mR + mG + mB) / 3;
+      const vR = Math.max(0, sqR / w - mR * mR);
+      const vG = Math.max(0, sqG / w - mG * mG);
+      const vB = Math.max(0, sqB / w - mB * mB);
+      rowStd[y] = Math.sqrt((vR + vG + vB) / 3);
+      rowGrad[y] = y > 0 ? gradSum / w : 0;
+      artFrac[y] = artCnt / w;
+      edgeFrac[y] = w > 1 ? edgeCnt / (w - 1) : 0;
+    }
+
+    // Quiet rows: uniform flat gutter (any color) OR low-art dark/textured gap
+    const quiet = new Uint8Array(h);
+    for (let y = 0; y < h; y++) {
+      if ((rowStd[y] <= 11.0 && rowGrad[y] <= 8.0) || (artFrac[y] <= 0.08 && edgeFrac[y] <= 0.03)) {
+        quiet[y] = 1;
+      }
+    }
+
+    // Find contiguous quiet runs and bridge tiny speckles/stars (<= 36px natural)
+    const rawRuns = [];
+    let runStart = -1;
+    for (let y = 0; y <= h; y++) {
+      if (y < h && quiet[y]) {
+        if (runStart < 0) runStart = y;
+      } else if (runStart >= 0) {
+        rawRuns.push([runStart, y]);
+        runStart = -1;
+      }
+    }
+    const maxBridgeRows = Math.max(2, Math.round(36 * h / naturalH));
+    const runs = [];
+    for (const r of rawRuns) {
+      if (runs.length && r[0] - runs[runs.length - 1][1] <= maxBridgeRows) {
+        runs[runs.length - 1][1] = r[1];
+      } else {
+        runs.push([r[0], r[1]]);
+      }
+    }
+
+    const edgeMargin = Math.max(240, Math.round(naturalH * 0.08));
+    const winRows = Math.max(4, Math.round(260 * h / naturalH));
+    const candidates = [];
+
+    for (const [s, e] of runs) {
+      const bandStart = Math.round(s * scaleY);
+      const bandEnd = Math.round(e * scaleY);
+      const bandHeight = bandEnd - bandStart;
+      if (bandHeight < 18) continue;
+
+      let bestRow = Math.floor((s + e) / 2);
+      let bestEnergy = Infinity;
+      let sumStd = 0;
+      const midF = (s + e - 1) / 2;
+      const halfSpan = Math.max(1, (e - s) / 2);
+      for (let y = s; y < e; y++) {
+        const centerBias = Math.abs(y - midF) / halfSpan * 0.001;
+        const energy = artFrac[y] * 2 + edgeFrac[y] + rowStd[y] / 255 + centerBias;
+        sumStd += rowStd[y];
+        if (energy < bestEnergy) {
+          bestEnergy = energy;
+          bestRow = y;
+        }
+      }
+
+      const cutY = Math.round(bestRow * scaleY);
+      if (cutY < edgeMargin || cutY > naturalH - edgeMargin) continue;
+
+      // Require real artwork on BOTH sides of the band (~260px window above & below)
+      const aboveStart = Math.max(0, s - winRows);
+      const belowEnd = Math.min(h, e + winRows);
+      if (s - aboveStart < 1 || belowEnd - e < 1) continue;
+      let aboveArt = 0, aboveStd = 0;
+      for (let y = aboveStart; y < s; y++) { aboveArt += artFrac[y]; aboveStd += rowStd[y]; }
+      aboveArt /= (s - aboveStart); aboveStd /= (s - aboveStart);
+      let belowArt = 0, belowStd = 0;
+      for (let y = e; y < belowEnd; y++) { belowArt += artFrac[y]; belowStd += rowStd[y]; }
+      belowArt /= (belowEnd - e); belowStd /= (belowEnd - e);
+
+      if ((aboveArt < 0.10 && aboveStd < 14) || (belowArt < 0.10 && belowStd < 14)) continue;
+
+      const meanRowStd = sumStd / Math.max(1, e - s);
+      const kind = meanRowStd <= 11.5 ? 'uniform_gutter' : 'dark_gap';
+      const score = bandHeight / (1 + bestEnergy * 10);
+      candidates.push({ y: cutY, bandStart, bandEnd, bandHeight, kind, _score: score });
+    }
+
+    const minSpacing = Math.max(340, Math.round(naturalH * 0.11));
+    candidates.sort((a, b) => b._score - a._score);
+    const accepted = [];
+    for (const c of candidates) {
+      if (accepted.every(a => Math.abs(a.y - c.y) >= minSpacing)) {
+        accepted.push({ y: c.y, bandStart: c.bandStart, bandEnd: c.bandEnd, bandHeight: c.bandHeight, kind: c.kind });
+      }
+    }
+    accepted.sort((a, b) => a.y - b.y);
+    return accepted;
+  }
+
+  function setSandboxMode(mode) {
+    if (!showcase) return;
+    sandboxMode = mode === 'box' ? 'box' : 'slice';
+    const isSlice = sandboxMode === 'slice';
+    $('lbBackdrop')?.classList.toggle('sandbox-mode-box', !isSlice);
+    const sliceBtn = $('sandboxModeSlice');
+    const boxBtn = $('sandboxModeBox');
+    if (sliceBtn) { sliceBtn.classList.toggle('active', isSlice); sliceBtn.setAttribute('aria-selected', String(isSlice)); }
+    if (boxBtn) { boxBtn.classList.toggle('active', !isSlice); boxBtn.setAttribute('aria-selected', String(!isSlice)); }
+    if ($('lbSplitSection')) $('lbSplitSection').hidden = !isSlice;
+    if ($('lbTraceSection')) $('lbTraceSection').hidden = isSlice;
+    if (isSlice && sandboxTool === 'box') {
+      sandboxTool = '';
+      $('lbImgStage')?.classList.remove('isolate-armed');
+      if ($('sandboxOverlay')) $('sandboxOverlay').style.display = 'none';
+      if ($('lbArmIsolate')) { $('lbArmIsolate').textContent = '✦ Draw Box'; $('lbArmIsolate').classList.remove('active-pill'); }
+    } else if (!isSlice && (sandboxTool === 'cut' || state.splitArmed)) {
+      sandboxTool = '';
+      setSplitArmed(false);
+    }
+  }
+
   function currentDraft() {
     const key = sandboxKey(state.lightboxKey);
     if (!sandboxDrafts.has(key)) sandboxDrafts.set(key, { lines: [], boxes: [], undo: [], redo: [] });
@@ -4082,15 +4328,21 @@
   function renderSandboxPreview() {
     if (!showcase || !state.lightboxKey) return;
     const img = $('lbImg'), holder = $('sandboxSplitPreview');
+    if (!holder) return;
+    if (!state.stagedCuts.lines.length) { holder.replaceChildren(); return; }
     if (!img.complete || !img.naturalHeight) { holder.textContent = 'Image loading…'; return; }
     const ys = [0,...new Set(state.stagedCuts.lines.map(l => Math.round(l.y)).filter(y=>y>0 && y<img.naturalHeight).sort((a,b)=>a-b)),img.naturalHeight];
-    holder.replaceChildren(); const label = document.createElement('strong'); label.textContent = (ys.length-2)+' cuts → '+(ys.length-1)+' slices'; holder.append(label);
+    holder.replaceChildren();
     for (let i=1; i<ys.length; i++) {
       const h = ys[i]-ys[i-1], button=document.createElement('button'), canvas=document.createElement('canvas');
+      button.type = 'button';
       canvas.width = Math.min(220,img.naturalWidth); canvas.height = Math.max(1,Math.round(h*canvas.width/img.naturalWidth));
       try { canvas.getContext('2d').drawImage(img,0,ys[i-1],img.naturalWidth,h,0,0,canvas.width,canvas.height); } catch { button.textContent = 'Preview unavailable'; }
-      button.append(canvas,document.createTextNode('Slice '+i+' · '+img.naturalWidth+' × '+h+' px'));
-      button.onclick=()=>showSourceHighlight({x:0,y:ys[i-1],w:img.naturalWidth,h},'span'); holder.append(button);
+      const cap = document.createElement('span');
+      cap.textContent = `Slice ${i} · ${img.naturalWidth}×${h}`;
+      button.append(canvas, cap);
+      button.onclick=()=>{ showSourceHighlight({x:0,y:ys[i-1],w:img.naturalWidth,h},'span'); scrollLightboxToY(ys[i-1] + h * 0.35, img.naturalHeight); };
+      holder.append(button);
     }
   }
   function scheduleSandboxPreview() { if (sandboxPreviewFrame) return; sandboxPreviewFrame=requestAnimationFrame(()=>{ sandboxPreviewFrame=0; renderSandboxPreview(); }); }
@@ -4119,13 +4371,191 @@
     snapshotSandbox();const box={x,y,w,h,name:'Cutout '+(currentDraft().boxes.length+1)};
     currentDraft().boxes.push(box);saveSandbox();renderSandboxTray();showSourceHighlight(box);
   }
-  function armSandboxTool(tool) {
-    sandboxTool=sandboxTool===tool?'':tool;
-    setSplitArmed(sandboxTool==='cut');
-    $('lbImgStage').classList.toggle('isolate-armed',sandboxTool==='box');
-    if(!sandboxTool&&$('sandboxOverlay'))$('sandboxOverlay').style.display='none';
-    $('lbArmIsolate').textContent=sandboxTool==='box'?'✓ Drawing Box':'✦ Draw Box';
-    $('lbArmIsolate').classList.toggle('active-pill',sandboxTool==='box');
+  function armSandboxTool(tool, forceOn = false) {
+    const nextTool = (!forceOn && sandboxTool === tool) ? '' : tool;
+    if (nextTool === 'cut' && sandboxMode !== 'slice') setSandboxMode('slice');
+    if (nextTool === 'box' && sandboxMode !== 'box') setSandboxMode('box');
+    sandboxTool = nextTool;
+    setSplitArmed(sandboxTool === 'cut');
+    $('lbImgStage').classList.toggle('isolate-armed', sandboxTool === 'box');
+    if (!sandboxTool && $('sandboxOverlay')) $('sandboxOverlay').style.display = 'none';
+    $('lbArmIsolate').textContent = sandboxTool === 'box' ? '✓ Drag Box on Image' : '✦ Draw Box';
+    $('lbArmIsolate').classList.toggle('active-pill', sandboxTool === 'box');
+  }
+  function replaceInCatalog(matchFn, replacements) {
+    if (!state.catalog) return;
+    for (const listName of ['ribbon_panels', 'panels']) {
+      const arr = state.catalog[listName];
+      if (!Array.isArray(arr)) continue;
+      if (!arr.some(matchFn)) continue;
+      const next = [];
+      let inserted = false;
+      for (const entry of arr) {
+        if (matchFn(entry)) {
+          if (!inserted) { next.push(...replacements); inserted = true; }
+        } else {
+          next.push(entry);
+        }
+      }
+      state.catalog[listName] = next;
+    }
+  }
+  function downloadSliceAsPng(imageUrl, filename) {
+    const tmp = new Image();
+    tmp.crossOrigin = 'anonymous';
+    tmp.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = tmp.naturalWidth || 1;
+      c.height = tmp.naturalHeight || 1;
+      c.getContext('2d').drawImage(tmp, 0, 0);
+      c.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }, 'image/png');
+    };
+    tmp.src = imageUrl;
+  }
+  async function runSandboxSplit() {
+    if (!showcase) return;
+    const item = findItemByKey(state.lightboxKey);
+    if (!item || state.stagedCuts.key !== item.key || !state.stagedCuts.lines.length) return;
+    const img = $('lbImg');
+    const W = img.naturalWidth || Number(item.width_px || 0);
+    const H = img.naturalHeight || Number(item.height_px || 0);
+    if (!W || !H) return;
+    const sortedYs = [...new Set(state.stagedCuts.lines.map(l => Math.round(l.y)).filter(y => y > 0 && y < H).sort((a, b) => a - b))];
+    if (!sortedYs.length) return;
+    const ys = [0, ...sortedYs, H];
+    const segCount = ys.length - 1;
+    const applyBtn = $('lbApplySplitBtn');
+    const prevBtnText = applyBtn ? applyBtn.textContent : '';
+    if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = 'Slicing…'; }
+    const blobUrls = [];
+    try {
+      const canvasToBlob = (canvas) => new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+          if (blob) return resolve(blob);
+          canvas.toBlob((pngBlob) => resolve(pngBlob), 'image/png');
+        }, 'image/webp', 0.92);
+      });
+      const children = [];
+      for (let i = 0; i < segCount; i++) {
+        const y0 = ys[i], y1 = ys[i + 1], segH = y1 - y0;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = segH;
+        c.getContext('2d').drawImage(img, 0, y0, W, segH, 0, 0, W, segH);
+        const blob = await canvasToBlob(c);
+        if (!blob) throw new Error('Unable to encode slice image');
+        const blobUrl = URL.createObjectURL(blob);
+        blobUrls.push(blobUrl);
+        const suffix = String.fromCharCode(97 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26)) : '');
+        const clonedScene = item.scene ? {
+          ...item.scene,
+          summary: `[Split ${i + 1}/${segCount} from ${item.id}] ${item.scene.summary || ''}`.trim(),
+          objective_action: item.scene.objective_action
+            ? `[Split ${i + 1}/${segCount} from ${item.id}] ${item.scene.objective_action}`
+            : item.scene.objective_action,
+        } : item.scene;
+        children.push({
+          ...item,
+          key: item.key + '#s' + (i + 1),
+          id: item.id + suffix,
+          width_px: W,
+          height_px: segH,
+          image_url: blobUrl,
+          orig_image_url: blobUrl,
+          thumb_url: blobUrl,
+          split_parent_key: item.key,
+          sandbox_split: true,
+          sandbox_slice_range: { y_start: y0, y_end: y1, index: i + 1, total: segCount },
+          parent_scene_ref: item.scene || item.parent_scene_ref || null,
+          scene: clonedScene,
+        });
+      }
+      sandboxSplits.set(item.key, { parent: item, children, blobUrls });
+      replaceInCatalog((p) => p.key === item.key, children);
+      sandboxTool = '';
+      setSplitArmed(false);
+      clearStagedCuts();
+      if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = '';
+      if ($('sandboxOverlay')) $('sandboxOverlay').style.display = 'none';
+      renderAll();
+      if (typeof frame === 'function' && frame()?.route === 'inspector') frame().panelKey = children[0].key;
+      openLightbox(children[0].key);
+      setLbTab('edit');
+      setSandboxMode('slice');
+    } catch (err) {
+      for (const u of blobUrls) { try { URL.revokeObjectURL(u); } catch {} }
+      if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = 'Could not slice image locally: ' + (err?.message || 'canvas error');
+    } finally {
+      if (applyBtn) { applyBtn.disabled = false; if (prevBtnText) applyBtn.textContent = prevBtnText; }
+    }
+  }
+  function rejoinSandboxSplit(parentKey) {
+    if (!showcase) return false;
+    const entry = sandboxSplits.get(parentKey);
+    if (!entry) return false;
+    replaceInCatalog((p) => p.split_parent_key === parentKey || p.key === parentKey, [entry.parent]);
+    for (const u of entry.blobUrls || []) { try { URL.revokeObjectURL(u); } catch {} }
+    sandboxSplits.delete(parentKey);
+    renderAll();
+    if (typeof frame === 'function' && frame()?.route === 'inspector') frame().panelKey = entry.parent.key;
+    openLightbox(entry.parent.key);
+    setLbTab('edit');
+    setSandboxMode('slice');
+    if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = 'Rejoined back into original panel.';
+    return true;
+  }
+  function renderSandboxSplitResult(item) {
+    if (!showcase) return;
+    const box = $('sandboxSplitResult'), controls = $('sandboxSplitControls'), listEl = $('sandboxSplitResultList'), titleEl = $('sandboxSplitResultTitle');
+    if (!box || !controls || !listEl) return;
+    const isSplitChild = Boolean(item?.sandbox_split && sandboxSplits.has(item.split_parent_key));
+    box.hidden = !isSplitChild;
+    controls.hidden = isSplitChild;
+    if (!isSplitChild) return;
+    const entry = sandboxSplits.get(item.split_parent_key);
+    if (titleEl) titleEl.textContent = `✓ Parsed into ${entry.children.length} panels · session preview`;
+    listEl.replaceChildren();
+    for (const child of entry.children) {
+      const r = child.sandbox_slice_range || { y_start: 0, y_end: child.height_px };
+      const row = document.createElement('div');
+      row.className = 'sandbox-split-row' + (child.key === item.key ? ' active' : '');
+      const thumb = document.createElement('img');
+      thumb.src = child.image_url;
+      thumb.alt = child.id;
+      const meta = document.createElement('div');
+      meta.className = 'sandbox-split-meta';
+      const idEl = document.createElement('strong');
+      idEl.textContent = child.id;
+      const dimsEl = document.createElement('span');
+      dimsEl.textContent = `${child.width_px}×${child.height_px} px · y=${r.y_start}–${r.y_end}`;
+      meta.append(idEl, dimsEl);
+      const acts = document.createElement('div');
+      acts.className = 'sandbox-split-row-acts';
+      const inspectBtn = document.createElement('button');
+      inspectBtn.type = 'button';
+      inspectBtn.className = 'btn' + (child.key === item.key ? ' active-pill' : '');
+      inspectBtn.textContent = child.key === item.key ? 'Viewing' : 'Inspect';
+      inspectBtn.onclick = () => {
+        if (typeof frame === 'function' && frame()?.route === 'inspector') frame().panelKey = child.key;
+        openLightbox(child.key);
+      };
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn';
+      dlBtn.textContent = 'PNG';
+      dlBtn.title = `Download ${child.id}.png`;
+      dlBtn.onclick = () => downloadSliceAsPng(child.image_url, child.id + '.png');
+      acts.append(inspectBtn, dlBtn);
+      row.append(thumb, meta, acts);
+      listEl.append(row);
+    }
   }
   function renderPublishedCutouts(item) {
     const section=$('publishedCutoutsSection'), tray=$('publishedCutouts'), cuts=item.published_cutouts||[];
@@ -4134,27 +4564,79 @@
   }
   if (showcase) {
     const stage=$('lbImgStage');const overlay=document.createElement('div');overlay.id='sandboxOverlay';overlay.className='sandbox-overlay';overlay.style.display='none';stage.append(overlay);
+    if ($('sandboxSplitFooter') && $('lbUndoSplit')) {
+      $('lbUndoSplit').textContent = '↺ Rejoin Original';
+      $('sandboxSplitFooter').append($('lbUndoSplit'));
+    }
+    $('sandboxModeSlice')?.addEventListener('click', () => setSandboxMode('slice'));
+    $('sandboxModeBox')?.addEventListener('click', () => setSandboxMode('box'));
+    setSandboxMode('slice');
+    $('sandboxViewInStrip')?.addEventListener('click', () => {
+      const cur = findItemByKey(state.lightboxKey);
+      const entry = cur?.split_parent_key ? sandboxSplits.get(cur.split_parent_key) : null;
+      const targetKeys = entry ? entry.children.map(c => c.key) : (cur ? [cur.key] : []);
+      if (typeof closeToStrip === 'function' && typeof navCursor === 'number' && navCursor > 0) closeToStrip();
+      else closeLightbox();
+      if (targetKeys.length) {
+        setTimeout(() => {
+          scrollToPanelKey(targetKeys[0], false);
+          for (const k of targetKeys) {
+            const card = document.querySelector(`.card[data-key="${CSS.escape(k)}"]`);
+            if (card) {
+              card.classList.add('sandbox-split-flash');
+              setTimeout(() => card.classList.remove('sandbox-split-flash'), 2400);
+            }
+          }
+        }, 80);
+      }
+    });
     $('lbImg').addEventListener('load',()=>{renderStagedCuts();renderSandboxPreview();renderSandboxTray();if(highlightBBox)showSourceHighlight(highlightBBox);});
     $('sandboxUndo').onclick=()=>sandboxUndoRedo('undo');$('sandboxRedo').onclick=()=>sandboxUndoRedo('redo');
-    $('sandboxReset').onclick=()=>{snapshotSandbox();currentDraft().boxes=[];state.stagedCuts.lines=[];saveSandbox();renderStagedCuts();renderSandboxTray();renderSandboxPreview();overlay.style.display='none';};
+    $('sandboxReset').onclick=()=>{
+      const cur = findItemByKey(state.lightboxKey);
+      if (cur?.sandbox_split && sandboxSplits.has(cur.split_parent_key)) {
+        rejoinSandboxSplit(cur.split_parent_key);
+      }
+      snapshotSandbox();currentDraft().boxes=[];state.stagedCuts.lines=[];saveSandbox();renderStagedCuts();renderSandboxTray();renderSandboxPreview();
+      if ($('sandboxScanNotice')) $('sandboxScanNotice').textContent = '';
+      overlay.style.display='none';
+    };
     $('sandboxAddCut').onclick=()=>{if(!$('lbImg').naturalHeight)return;snapshotSandbox();addStagedCutLine(Number($('sandboxCutY').value),{source:'manual'});saveSandbox();renderSandboxPreview();};
     $('sandboxAddBox').onclick=()=>addSandboxBox({x:Number($('sandboxX').value),y:Number($('sandboxY').value),w:Number($('sandboxW').value),h:Number($('sandboxH').value)});
     $('lbArmIsolate').addEventListener('click',ev=>{ev.stopImmediatePropagation();armSandboxTool('box');},true);
     $('lbArmSplit').addEventListener('click',ev=>{ev.stopImmediatePropagation();armSandboxTool('cut');},true);
     $('lbDetectSplits').addEventListener('click',ev=>{ev.stopImmediatePropagation();const img=$('lbImg'), W=img.naturalWidth,H=img.naturalHeight;if(!W||!H)return;
-      const canvas=document.createElement('canvas');canvas.width=Math.min(256,W);canvas.height=Math.min(H,4096);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const canvas=document.createElement('canvas');canvas.width=Math.min(256,W);canvas.height=Math.min(H,2048);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);
       let pixels;try{pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;}catch{$('sandboxScanNotice').textContent='Image cannot be scanned locally.';return;}
-      const smooth=[];for(let y=0;y<canvas.height;y++){let bright=0,sq=0;for(let x=0;x<canvas.width;x++){const k=(y*canvas.width+x)*4,v=(pixels[k]+pixels[k+1]+pixels[k+2])/3;bright+=v;sq+=v*v;}const mean=bright/canvas.width;const variance=sq/canvas.width-mean*mean;smooth.push(variance<110 && mean>239);}
-      const proposals=[];let start=-1;for(let y=0;y<=smooth.length;y++){if(smooth[y] && start<0)start=y;else if((!smooth[y]||y===smooth.length)&&start>=0){if(y-start>=4&&start>canvas.height*.02&&y<canvas.height*.98&&smooth.slice(Math.max(0,start-4),start).some(v=>!v)&&smooth.slice(y,Math.min(smooth.length,y+4)).some(v=>!v))proposals.push({y:Math.round((start+y)/2*H/canvas.height),width:(y-start)*H/canvas.height});start=-1;}}
-      const edge = Math.max(120,Math.round(H*0.08)), spacing = Math.max(140,Math.round(H*0.10));
-      const detected=[];for(const candidate of proposals.filter(p=>p.y>=edge&&p.y<=H-edge).sort((a,b)=>b.width-a.width)){
-        if (detected.every(p=>Math.abs(p.y-candidate.y)>=spacing)) detected.push(candidate);
+      const detected = detectBrowserCutLines(pixels, canvas.width, canvas.height, H);
+      const spacing = Math.max(340, Math.round(H * 0.11));
+      const before = state.stagedCuts.lines.filter(l => l.source !== 'auto');
+      const accepted = detected.filter(p => before.every(l => Math.abs(l.y - p.y) >= spacing));
+      if (state.stagedCuts.lines.some(l => l.source === 'auto') || accepted.length) snapshotSandbox();
+      state.stagedCuts.lines = before;
+      for (const c of accepted) {
+        addStagedCutLine(c.y, {
+          source: 'auto',
+          bandStart: c.bandStart,
+          bandEnd: c.bandEnd,
+          note: c.kind === 'uniform_gutter' ? 'Auto gutter' : 'Auto panel gap',
+        });
       }
-      detected.sort((a,b)=>a.y-b.y);
-      const before=state.stagedCuts.lines.filter(l=>l.source!=='auto');const accepted=detected.filter(p=>before.every(l=>Math.abs(l.y-p.y)>=spacing)).map(p=>p.y);
-      if (state.stagedCuts.lines.some(l=>l.source==='auto')||accepted.length) snapshotSandbox();
-      state.stagedCuts.lines=before;for(const y of accepted)addStagedCutLine(y,{source:'auto'});saveSandbox();renderStagedCuts();renderSandboxPreview();
-      $('sandboxScanNotice').replaceChildren();if(!accepted.length){$('sandboxScanNotice').append('No clear gaps. Place a line anywhere. ');const b=document.createElement('button');b.className='btn';b.textContent='Add midpoint';b.onclick=()=>{snapshotSandbox();addStagedCutLine(Math.round(H/2),{source:'manual'});saveSandbox();renderSandboxPreview();};$('sandboxScanNotice').append(b);}else $('sandboxScanNotice').textContent=accepted.length+' local gutter suggestions.';
+      saveSandbox();
+      renderStagedCuts({ scrollToFirst: accepted.length > 0 });
+      renderSandboxPreview();
+      $('sandboxScanNotice').replaceChildren();
+      if (!accepted.length) {
+        $('sandboxScanNotice').append('No clear panel gaps found. Place a line anywhere, or ');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn';
+        b.textContent = 'Add midpoint';
+        b.onclick = () => { snapshotSandbox(); addStagedCutLine(Math.round(H / 2), { source: 'manual' }); saveSandbox(); renderSandboxPreview(); };
+        $('sandboxScanNotice').append(b);
+      } else {
+        $('sandboxScanNotice').textContent = `Found ${accepted.length} panel gap${accepted.length === 1 ? '' : 's'} (shaded in blue) — drag any line to adjust, then click Run Split.`;
+      }
     },true);
     stage.addEventListener('pointerdown',ev=>{if(sandboxTool!=='box'||ev.target.closest('button,.staged-cut-line'))return;const point=imagePoint(ev);if(!point)return;ev.preventDefault();sandboxDrag={start:point,pointerId:ev.pointerId};stage.setPointerCapture(ev.pointerId);});
     stage.addEventListener('pointermove',ev=>{if(!sandboxDrag)return;const img=$('lbImg'),r=img.getBoundingClientRect();const point={x:Math.round(Math.max(0,Math.min(img.naturalWidth,(ev.clientX-r.left)*img.naturalWidth/r.width))),y:Math.round(Math.max(0,Math.min(img.naturalHeight,(ev.clientY-r.top)*img.naturalHeight/r.height)))};const s=sandboxDrag.start;showSourceHighlight({x:Math.min(s.x,point.x),y:Math.min(s.y,point.y),w:Math.abs(s.x-point.x),h:Math.abs(s.y-point.y)});});
@@ -4748,7 +5230,10 @@
     setInlineFeedback('lbActionFeedback', '');
   });
   $('lbApplySplitBtn')?.addEventListener('click', async () => {
-    if (showcase) return;
+    if (showcase) {
+      await runSandboxSplit();
+      return;
+    }
     const item = findItemByKey(state.lightboxKey);
     if (!item || state.stagedCuts.key !== item.key || !state.stagedCuts.lines.length) return;
     const totalH = showcase ? ($('lbImg').naturalHeight || getActivePanelHeightPx(item)) : getActivePanelHeightPx(item);
@@ -4785,6 +5270,10 @@
   $('lbUndoSplit').addEventListener('click', async () => {
     const item = findItemByKey(state.lightboxKey);
     if (!item || !item.split_parent_key) return;
+    if (showcase) {
+      rejoinSandboxSplit(item.split_parent_key);
+      return;
+    }
     const sibKeys = getActiveList().filter((p) => p.split_parent_key === item.split_parent_key).map((p) => p.key);
     await runBackgroundAction(
       '/api/ops/reset-split',
@@ -5206,7 +5695,7 @@
   $('btnTopLibrary').onclick=()=>{if(!showcase)$('btnOpenLibrary').click();};
   $('btnStripClear').onclick=clearAllFilters;
   document.querySelectorAll('[data-quick]').forEach(btn=>btn.onclick=()=>{const k=btn.dataset.quick;state.includeTags.clear();state.filter=['dialogue','characters','objects'].includes(k)?'quick_'+k:k;renderAll();document.querySelectorAll('[data-quick]').forEach(b=>b.classList.toggle('active',b===btn));});
-  async function startSandboxTour(tool){let key=null;try{const res=await fetch('/api/manifest');if(res.ok)key=(await res.json()).tour_example_key;}catch{}const items=getActiveList(),candidate=items.find(it=>it.key===key)||items.filter(it=>it.chapter==='ch001').sort((a,b)=>(b.height_px||0)-(a.height_px||0))[0]||items[0];if(!candidate)return;navigateTo('inspector',{panelKey:candidate.key,activeTab:'edit'});if(showcase)armSandboxTool(tool);}
+  async function startSandboxTour(tool){let key=null;try{const res=await fetch('/api/manifest');if(res.ok)key=(await res.json()).tour_example_key;}catch{}const items=getActiveList(),candidate=items.find(it=>it.key===key)||items.filter(it=>it.chapter==='ch001').sort((a,b)=>(b.height_px||0)-(a.height_px||0))[0]||items[0];if(!candidate)return;navigateTo('inspector',{panelKey:candidate.key,activeTab:'edit'});if(showcase){setSandboxMode(tool==='box'?'box':'slice');armSandboxTool(tool,true);}}
   $('btnTrySlice').onclick=()=>startSandboxTour('cut');$('btnTryBox').onclick=()=>startSandboxTour('box');
 
   // Keyboard shortcuts
