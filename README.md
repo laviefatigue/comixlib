@@ -22,9 +22,9 @@ Click any panel to see who's in it, what's going on, and cutouts of characters o
 
 ### Built-in cutting tool
 
-There's a cutting tool you can play with right in the browser without installing anything. Click **Try Slicing a Panel** or **Draw a box** to test splitting long webtoon strips with draggable cut lines, or crop out a character or item and save it as a PNG.
+There's a slicing tool you can play with right in the browser without installing anything. Click **Try Slicing a Panel** to auto-detect panel gaps or drag your own cut lines, then hit **Run Split** to see the comic parsed into separate panels right in the strip (just for your session, resets on refresh).
 
-![In-browser panel slicing and cutout tool](docs/screenshots/03-cutting-sandbox.webp)
+![In-browser panel slicing tool](docs/screenshots/03-cutting-sandbox.webp)
 
 ### Character web and wiki
 

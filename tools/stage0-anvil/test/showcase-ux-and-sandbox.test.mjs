@@ -40,7 +40,9 @@ test('Strip subbar owns unique layout controls, tour and browser sandbox',async(
   for(const id of ['layH','layV','layG','stripVisibleCount','btnTallToggle','zoomRange'])assert.match(bar,new RegExp('id="'+id+'"'));
   const drawer=html.slice(html.indexOf('id="actionsDrawer"'),html.indexOf('<!-- Single unified panel action surface'));
   for(const id of ['layH','layV','layG'])assert.doesNotMatch(drawer,new RegExp('id="'+id+'"'));
-  for(const token of ['How it runs','Webtoon URL → split into panels','Try Slicing a Panel','Sandbox · resets on refresh','sandboxUndo','sandboxRedo','sandboxReset','sandboxAddCut','sandboxSplitPreview','sandboxCutouts','publishedCutouts','sandboxModeSwitch','sandboxModeSlice','sandboxModeBox','sandboxSplitResult','sandboxViewInStrip','runSandboxSplit','rejoinSandboxSplit','detectBrowserCutLines'])assert.ok(html.includes(token),token);
+  for(const token of ['How it runs','Webtoon URL → split into panels','Try Slicing a Panel','Sandbox · resets on refresh','sandboxUndo','sandboxRedo','sandboxReset','sandboxAddCut','sandboxSplitPreview','publishedCutouts','sandboxSplitResult','sandboxViewInStrip','runSandboxSplit','rejoinSandboxSplit','detectBrowserCutLines'])assert.ok(html.includes(token),token);
+  for(const removed of ['btnTryBox','sandboxModeSwitch','sandboxModeSlice','sandboxModeBox','sandboxCutouts','sandboxAddBox','sandboxBoxAdvanced'])assert.equal(html.includes(removed),false,`${removed} should be removed from showcase HTML`);
+  assert.match(html,/<div class="lb-section studio-only" id="lbTraceSection">/,'#lbTraceSection carries studio-only class');
   assert.match(html,/const sandboxDrafts = new Map\(\)/);assert.match(html,/function navigateTo\(route/);assert.match(html,/history\.pushState/);
 });
 test('detectBrowserCutLines finds white and dark starry gutters and returns 0 cuts on continuous art',async()=>{
@@ -394,11 +396,9 @@ test('sandbox slicer guards nav orderedKeys, async split races, pointer cleanup,
 
   const openLbSrc=html.slice(html.indexOf('function openLightbox(key)'),html.indexOf('async function hydrateFullPanelIfSlim(key)'));
   const closeLbSrc=html.slice(html.indexOf('function closeLightbox()'),html.indexOf('function renderLightboxScene(item)'));
-  const setModeSrc=html.slice(html.indexOf('function setSandboxMode(mode)'),html.indexOf('function currentDraft()'));
   assert.match(openLbSrc,/cancelSandboxPointerState\(\)/,'openLightbox calls cancelSandboxPointerState');
   assert.match(openLbSrc,/sandboxSplitRunId\+\+/,'openLightbox increments sandboxSplitRunId on panel change');
   assert.match(closeLbSrc,/cancelSandboxPointerState\(\)/,'closeLightbox calls cancelSandboxPointerState');
-  assert.match(setModeSrc,/cancelSandboxPointerState\(\)/,'setSandboxMode calls cancelSandboxPointerState');
   assert.match(runSplitSrc,/cancelSandboxPointerState\(\)/,'runSandboxSplit calls cancelSandboxPointerState');
   assert.match(rejoinSrc,/cancelSandboxPointerState\(\)/,'rejoinSandboxSplit calls cancelSandboxPointerState');
 });
