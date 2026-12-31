@@ -40,7 +40,9 @@ test('Strip subbar owns unique layout controls, tour and browser sandbox',async(
   for(const id of ['layH','layV','layG','stripVisibleCount','btnTallToggle','zoomRange'])assert.match(bar,new RegExp('id="'+id+'"'));
   const drawer=html.slice(html.indexOf('id="actionsDrawer"'),html.indexOf('<!-- Single unified panel action surface'));
   for(const id of ['layH','layV','layG'])assert.doesNotMatch(drawer,new RegExp('id="'+id+'"'));
-  for(const token of ['How it runs','Webtoon URL → split into panels','Try Slicing a Panel','Sandbox · resets on refresh','sandboxUndo','sandboxRedo','sandboxReset','sandboxAddCut','sandboxSplitPreview','publishedCutouts','sandboxSplitResult','sandboxViewInStrip','runSandboxSplit','rejoinSandboxSplit','detectBrowserCutLines'])assert.ok(html.includes(token),token);
+  for(const token of ['Guided Tour','btnStartTour','storyTourCard','GUIDED_TOUR_STOPS','startGuidedTour','goToGuidedTourStop','closeGuidedTour','guidedTourRunId','storyTourTry','Try Slicing a Panel','Sandbox · resets on refresh','sandboxUndo','sandboxRedo','sandboxReset','sandboxAddCut','sandboxSplitPreview','publishedCutouts','sandboxSplitResult','sandboxViewInStrip','runSandboxSplit','rejoinSandboxSplit','detectBrowserCutLines'])assert.ok(html.includes(token),token);
+  const css=await source('studio.css');
+  assert.ok(css.includes('.story-tour-card[hidden]'),'.story-tour-card[hidden] rule must exist in studio.css');
   for(const removed of ['btnTryBox','sandboxModeSwitch','sandboxModeSlice','sandboxModeBox','sandboxCutouts','sandboxAddBox','sandboxBoxAdvanced'])assert.equal(html.includes(removed),false,`${removed} should be removed from showcase HTML`);
   assert.match(html,/<div class="lb-section studio-only" id="lbTraceSection">/,'#lbTraceSection carries studio-only class');
   assert.match(html,/const sandboxDrafts = new Map\(\)/);assert.match(html,/function navigateTo\(route/);assert.match(html,/history\.pushState/);

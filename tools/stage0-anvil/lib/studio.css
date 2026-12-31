@@ -1648,7 +1648,7 @@ body.showcase-mode .sandbox-slices > strong { grid-column:1 / -1; }
   .mobile-filters .more-filters { width:100%; }
   .mobile-filters .more-filters[open] .fpill { width:auto; display:inline-flex; }
   .strip-subbar { height:auto; min-height:48px; flex-wrap:wrap; overflow:visible; }
-  .strip-subbar .seg button, .strip-subbar .fpill, .mobile-filters summary, #btnToggleSidebar, #btnHowRuns, #btnTrySlice, #btnDismissHow { min-height:42px; }
+  .strip-subbar .seg button, .strip-subbar .fpill, .mobile-filters summary, #btnToggleSidebar, #btnHowRuns, #btnStartTour, #btnTrySlice, #btnDismissHow { min-height:42px; }
   #btnToggleSidebar { flex:none; padding:5px 9px; }
   .how-runs { max-height:38dvh; overflow-y:auto; }
   .topbar { min-width:0; }
@@ -1659,4 +1659,120 @@ body.showcase-mode .sandbox-slices > strong { grid-column:1 / -1; }
 .pipeline-step b { color: #f8fafc; font-variant-numeric: tabular-nums; }
 button.pipeline-step { cursor: pointer; color: #94dcff; }
 button.pipeline-step:hover { border-color: #38bdf8; background: #16334b; }
+
+/* ── Guided Story Tour (floating non-blocking dark-glass card) ── */
+.story-tour-card {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2600;
+  width: min(410px, calc(100vw - 32px));
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.14);
+  color: #e2e8f0;
+}
+.story-tour-card[hidden] { display: none !important; }
+.story-tour-card.dock-left { right: auto; left: 20px; }
+.story-tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.story-tour-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.story-tour-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+.story-tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.story-tour-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.42);
+  cursor: pointer;
+  transition: width 0.18s ease, background-color 0.18s ease;
+}
+.story-tour-dot:hover { background: rgba(125, 211, 252, 0.78); }
+.story-tour-dot.active {
+  width: 18px;
+  background: #38bdf8;
+}
+.story-tour-close {
+  padding: 3px 7px;
+  line-height: 1;
+}
+.story-tour-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 8px 0 6px;
+  line-height: 1.3;
+}
+.story-tour-why {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  margin: 0 0 10px;
+}
+.story-tour-tip {
+  background: rgba(14, 165, 233, 0.10);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #bae6fd;
+  margin-bottom: 12px;
+}
+.story-tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.story-tour-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.story-tour-target {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.24) !important;
+}
+#btnHowRuns.active {
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.18);
+}
+@media (max-width: 720px) {
+  .story-tour-card,
+  .story-tour-card.dock-left {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}
 

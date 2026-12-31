@@ -23,7 +23,7 @@
     <button class="lens-tab" id="btnCharWeb" title="Open Universe Graph">Universe Graph</button>
     <button class="lens-tab" id="btnWiki" title="Open Wiki 1: Narrative &amp; Dialogue Wiki (graph_wiki/)">Dialogue Wiki</button>
     <button class="lens-tab" id="btnSceneAtlas" title="Open Wiki 2: Objective Scene &amp; Object Atlas (scene_wiki/)">Scene Atlas</button></nav>
-    <div class="spacer"></div><button class="btn" id="btnHowRuns">How it runs</button><span class="showcase-only sandbox-badge">Local sandbox</span>
+    <div class="spacer"></div><button class="btn" id="btnHowRuns" title="Take a quick guided tour through each page">✦ Guided Tour</button><span class="showcase-only sandbox-badge">Local sandbox</span>
     <a class="btn showcase-only" id="btnShowcaseGitHub" href="https://github.com/laviefatigue/comixlib" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     <button class="btn" id="btnTopLibrary">Switch / + Ingest</button><button class="btn settings-btn" id="btnSettings" title="Admin Settings: Local-first mode, API keys, subscription CLI, budget caps &amp; token traces"><span class="mode-dot local" id="topSettingsDot"></span>⚙ Settings</button>
     <button class="btn primary" id="btnActions" title="Open progressive Action Steps scoped to selected chapters">Actions</button>
@@ -119,7 +119,15 @@
         <span id="activeFilterLabel"></span>
       </div>
 
-      <section class="how-runs" id="howRuns"><div><strong>Webtoon URL → split into panels → tag people, objects &amp; dialogue → explore a horizontal wiki.</strong><small>Studio builds it. This demo lets you slice panels right in the browser.</small></div><button class="btn primary" id="btnTrySlice">Try Slicing a Panel →</button><details><summary>Details</summary>Raw → Ribbon → Order → Clean → Dialogue → Graph</details><button class="btn" id="btnDismissHow" aria-label="Dismiss How it runs">✕</button></section>
+      <section class="how-runs" id="howRuns">
+        <div>
+          <strong>A Tolkien-style wiki for comics — laid out horizontally so you can jump straight back to any moment.</strong>
+          <small>Built as a pet project so you don't have to hunt through chapters when you remember a scene or quote.</small>
+        </div>
+        <button class="btn primary" id="btnStartTour">✦ Guided Tour (5 stops)</button>
+        <button class="btn" id="btnTrySlice">Try Slicing a Panel →</button>
+        <button class="btn" id="btnDismissHow" aria-label="Dismiss welcome banner">✕</button>
+      </section>
       <main class="stage layout-horizontal" id="stage"></main>
     </div>
 
@@ -1038,6 +1046,26 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<aside class="story-tour-card" id="storyTourCard" role="dialog" aria-modal="false" aria-labelledby="storyTourTitle" hidden>
+  <div class="story-tour-head">
+    <div class="story-tour-meta">
+      <span class="story-tour-kicker" id="storyTourKicker">Stop 1 of 5</span>
+      <div class="story-tour-dots" id="storyTourDots" role="tablist" aria-label="Tour stops"></div>
+    </div>
+    <button type="button" class="btn story-tour-close" id="storyTourClose" aria-label="Close Guided Tour">✕</button>
+  </div>
+  <h3 class="story-tour-title" id="storyTourTitle"></h3>
+  <p class="story-tour-why" id="storyTourWhy"></p>
+  <div class="story-tour-tip" id="storyTourTip"></div>
+  <div class="story-tour-actions">
+    <button type="button" class="btn" id="storyTourPrev">← Back</button>
+    <div class="story-tour-actions-right">
+      <button type="button" class="btn" id="storyTourTry" hidden>⚡ Run Auto-Detect</button>
+      <button type="button" class="btn primary" id="storyTourNext">Next →</button>
+    </div>
+  </div>
+</aside>
 
 <script>
 (() => {
@@ -5692,18 +5720,169 @@
   window.addEventListener('popstate',ev=>{const index=ev.state?.navCursor;if(Number.isInteger(index)&&index>=0&&index<navStack.length)jumpNav(index,true);else closeToStrip();});
   history.replaceState({navCursor:0},'',navHash(frame()));
   $('btnStoryStrip').onclick=closeToStrip;$('rwBack').onclick=backNav;
-  $('btnHowRuns').onclick=()=>{$('howRuns').classList.add('open');if(frame().route!=='strip')closeToStrip();};
+  const GUIDED_TOUR_STOPS = [
+    {
+      id: 'strip',
+      navId: 'btnStoryStrip',
+      dock: 'right',
+      route: 'strip',
+      label: 'Story Strip',
+      title: '1. Story Strip — Read across, not down',
+      why: "Webtoons are built for endless vertical scrolling, which makes skimming or finding one moment a chore. Laying chapters out horizontally lets you scan the whole story like a filmstrip and scrub straight to any beat.",
+      tip: "Try the top scrub bar or quick filters (Dialogue, Characters, Objects) to narrow the strip.",
+    },
+    {
+      id: 'universe',
+      navId: 'btnCharWeb',
+      dock: 'right',
+      route: 'universe',
+      label: 'Universe Graph',
+      title: '2. Universe Graph — How everyone connects',
+      why: "Great fantasy wikis like Tolkien's or Stormlight Archive make it effortless to remember who's who and how factions tie together. This maps every character, object, and location automatically.",
+      tip: "Click any character node to see their connections and jump straight to the panels they appear in.",
+    },
+    {
+      id: 'dialogue',
+      navId: 'btnWiki',
+      dock: 'right',
+      route: 'dialogue',
+      label: 'Dialogue Wiki',
+      title: '3. Dialogue Wiki — Remember a line, not the chapter?',
+      why: "Half the time you remember a killer quote or conversation, not which episode it happened in. Every spoken line is searchable here and linked directly back to the exact comic panel.",
+      tip: "Click any panel link inside a wiki entry to jump straight back to that moment and reread from there.",
+    },
+    {
+      id: 'atlas',
+      navId: 'btnSceneAtlas',
+      dock: 'right',
+      route: 'atlas',
+      label: 'Scene Atlas',
+      title: '4. Scene Atlas — Every beat & setting indexed',
+      why: "Sometimes it's a visual moment — a fight, a flashback, or a new place — that sticks with you. Scene Atlas catalogs every setting, object, and beat so you can browse visually and jump right into the comic.",
+      tip: "Pick any chapter or location on the left to skim its indexed beats.",
+    },
+    {
+      id: 'slice',
+      navId: 'lbDetectSplits',
+      dock: 'left',
+      route: 'inspector',
+      label: 'Try Slicing a Panel',
+      title: '5. Try the Slicer — Where every panel starts',
+      why: "Before any wiki gets built, long vertical webtoon strips have to be cut into clean story panels. This demo lets you try the real slicer right in your browser — nothing saves, so go wild.",
+      tip: "Hit Auto-Detect Cuts (or click the image to place lines), then click ▶ Run Split on the right to see the panels parse into the Story Strip.",
+    },
+  ];
+  let guidedTourIndex = -1;
+  let guidedTourRunId = 0;
+
+  function clearTourHighlight() {
+    document.querySelectorAll('.story-tour-target').forEach((el) => el.classList.remove('story-tour-target'));
+  }
+  function applyTourHighlight(selectorOrId) {
+    clearTourHighlight();
+    if (!selectorOrId) return;
+    const target = document.getElementById(selectorOrId);
+    if (target) target.classList.add('story-tour-target');
+  }
+  function renderTourCard(idx) {
+    const stop = GUIDED_TOUR_STOPS[idx];
+    if (!stop) return;
+    $('storyTourKicker').textContent = `Stop ${idx + 1} of ${GUIDED_TOUR_STOPS.length}`;
+    const dots = $('storyTourDots');
+    dots.replaceChildren();
+    GUIDED_TOUR_STOPS.forEach((s, i) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'story-tour-dot' + (i === idx ? ' active' : '');
+      dot.setAttribute('role', 'tab');
+      dot.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+      dot.setAttribute('aria-label', `Go to stop ${i + 1}: ${s.label}`);
+      dot.title = `${i + 1}. ${s.label}`;
+      dot.onclick = () => goToGuidedTourStop(i);
+      dots.append(dot);
+    });
+    $('storyTourTitle').textContent = stop.title;
+    $('storyTourWhy').textContent = stop.why;
+    $('storyTourTip').textContent = stop.tip;
+    $('storyTourCard').classList.toggle('dock-left', stop.dock === 'left');
+    $('storyTourPrev').disabled = idx === 0;
+    $('storyTourTry').hidden = stop.id !== 'slice';
+    $('storyTourNext').textContent = idx < GUIDED_TOUR_STOPS.length - 1
+      ? `Next: ${GUIDED_TOUR_STOPS[idx + 1].label} →`
+      : 'Done';
+  }
+  async function goToGuidedTourStop(idx) {
+    const targetIdx = Math.max(0, Math.min(GUIDED_TOUR_STOPS.length - 1, Number(idx) || 0));
+    const stop = GUIDED_TOUR_STOPS[targetIdx];
+    if (!stop) return;
+    const runId = ++guidedTourRunId;
+    guidedTourIndex = targetIdx;
+    $('storyTourCard').hidden = false;
+    $('btnHowRuns').classList.add('active');
+    $('howRuns').classList.remove('open');
+    renderTourCard(targetIdx);
+    if (stop.route === 'strip') {
+      if (frame().route !== 'strip') closeToStrip();
+    } else if (stop.route === 'universe') {
+      navigateTo('universe');
+    } else if (stop.route === 'dialogue') {
+      navigateTo('dialogue');
+    } else if (stop.route === 'atlas') {
+      navigateTo('atlas');
+    } else if (stop.route === 'inspector') {
+      await startSandboxTour(() => runId === guidedTourRunId && guidedTourIndex === targetIdx);
+      if (runId !== guidedTourRunId || guidedTourIndex !== targetIdx) return;
+    }
+    renderTourCard(targetIdx);
+    requestAnimationFrame(() => {
+      if (runId === guidedTourRunId && guidedTourIndex === targetIdx) {
+        applyTourHighlight(stop.navId);
+      }
+    });
+  }
+  function startGuidedTour(startIdx = 0) {
+    return goToGuidedTourStop(startIdx);
+  }
+  function closeGuidedTour() {
+    ++guidedTourRunId;
+    guidedTourIndex = -1;
+    clearTourHighlight();
+    $('storyTourCard').hidden = true;
+    $('btnHowRuns').classList.remove('active');
+  }
+
+  $('btnHowRuns').onclick = () => { if (guidedTourIndex >= 0) closeGuidedTour(); else startGuidedTour(0); };
+  $('btnStartTour').onclick = () => startGuidedTour(0);
+  $('storyTourClose').onclick = closeGuidedTour;
+  $('storyTourPrev').onclick = () => { if (guidedTourIndex > 0) goToGuidedTourStop(guidedTourIndex - 1); };
+  $('storyTourNext').onclick = () => { if (guidedTourIndex < GUIDED_TOUR_STOPS.length - 1) goToGuidedTourStop(guidedTourIndex + 1); else closeGuidedTour(); };
+  $('storyTourTry').onclick = () => {
+    const btn = $('lbDetectSplits');
+    if (!btn) return;
+    const runDetect = () => {
+      btn.click();
+      $('storyTourTip').textContent = 'Gaps are shaded in blue — drag any line to adjust, then click ▶ Run Split on the right to see the parsed panels.';
+      requestAnimationFrame(() => { if (guidedTourIndex >= 0) applyTourHighlight('lbApplySplitBtn'); });
+    };
+    const img = $('lbImg');
+    if (img && (!img.complete || !img.naturalWidth)) {
+      img.addEventListener('load', () => { if (guidedTourIndex >= 0) runDetect(); }, { once: true });
+    } else {
+      runDetect();
+    }
+  };
   $('btnDismissHow').onclick=()=>{$('howRuns').classList.remove('open');window.__comixTourDismissed=true;};
   if(!window.__comixTourDismissed&&showcase)$('howRuns').classList.add('open');
   $('btnTopLibrary').onclick=()=>{if(!showcase)$('btnOpenLibrary').click();};
   $('btnStripClear').onclick=clearAllFilters;
   document.querySelectorAll('[data-quick]').forEach(btn=>btn.onclick=()=>{const k=btn.dataset.quick;state.includeTags.clear();state.filter=['dialogue','characters','objects'].includes(k)?'quick_'+k:k;renderAll();document.querySelectorAll('[data-quick]').forEach(b=>b.classList.toggle('active',b===btn));});
-  async function startSandboxTour(){let key=null;try{const res=await fetch('/api/manifest');if(res.ok)key=(await res.json()).tour_example_key;}catch{}const items=getActiveList(),candidate=items.find(it=>it.key===key)||items.filter(it=>it.chapter==='ch001').sort((a,b)=>(b.height_px||0)-(a.height_px||0))[0]||items[0];if(!candidate)return;navigateTo('inspector',{panelKey:candidate.key,activeTab:'edit'});if(showcase){armSandboxTool('cut',true);}}
+  async function startSandboxTour(guardFn){let key=null;try{const res=await fetch('/api/manifest');if(res.ok)key=(await res.json()).tour_example_key;}catch{}if(guardFn&&!guardFn())return;const items=getActiveList(),candidate=items.find(it=>it.key===key)||items.filter(it=>it.chapter==='ch001').sort((a,b)=>(b.height_px||0)-(a.height_px||0))[0]||items[0];if(!candidate)return;navigateTo('inspector',{panelKey:candidate.key,activeTab:'edit'});if($('lbBackdrop')?.classList.contains('open'))setLbTab('edit');if(showcase){armSandboxTool('cut',true);}}
   $('btnTrySlice').onclick=()=>startSandboxTour();
 
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) { e.preventDefault(); document.activeElement.blur(); return; }
+    if (e.key === 'Escape' && guidedTourIndex >= 0) { e.preventDefault(); closeGuidedTour(); return; }
     if (e.key === 'Escape' && (sandboxDrag || ugEngine?.dragNode || ugEngine?.panning)) { e.preventDefault();cancelSandboxPointerState();ugEngine&&(ugEngine.dragNode=null,ugEngine.panning=false);return; }
     if (e.key === 'Escape' && (sandboxTool || state.splitArmed || state.isolateArmed)) {e.preventDefault();sandboxTool='';setSplitArmed(false);setIsolateArmed(false);$('lbImgStage').classList.remove('isolate-armed');if($('sandboxOverlay'))$('sandboxOverlay').style.display='none';return;}
     if (e.key === 'Escape' && document.querySelector('.more-filters[open],.ug-view-menu[open],.seek-details[open]')) {e.preventDefault();document.querySelectorAll('.more-filters[open],.ug-view-menu[open],.seek-details[open]').forEach(d=>d.open=false);return;}
